@@ -1,0 +1,6 @@
+__pycache__/
+out/
+models/
+fonts/
+sim3d/node_modules/
+*.pyc

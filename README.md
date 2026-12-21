@@ -1,0 +1,20 @@
+# Parallel Earth Template
+
+Mesin video "What If" otomatis. Setiap hari GitHub Actions:
+1. meminta Gemini (gratis) menulis naskah dengan topik baru,
+2. membuat suara (Kokoro), visual 3D/motion graphic, dan musik,
+3. mengirim video MP4 + judul, deskripsi, hashtag ke Telegram.
+
+Dibuat lewat **Pabrik Mesin Video** (otomatis). Untuk pasang manual:
+
+## Pengaturan manual
+1. Klik **Use this template**, buat repo **Public** (menit Actions gratis tanpa batas).
+2. Edit `channel.json`: `brand` (nama channel), `videos_per_day`.
+3. Settings > Secrets and variables > Actions, isi:
+   - `GEMINI_API_KEY` (aistudio.google.com)
+   - `TELEGRAM_BOT_TOKEN` (@BotFather; kirim /start ke botmu)
+   - `TELEGRAM_CHAT_ID`
+   - opsional: `PIXABAY_API_KEY`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`
+4. Tab Actions > Daily Videos > Run workflow.
+
+Jadwal ada di `.github/workflows/daily.yml` (waktu UTC; WIB = UTC+7).
