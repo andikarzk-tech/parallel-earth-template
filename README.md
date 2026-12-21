@@ -10,6 +10,8 @@ Dibuat lewat **Pabrik Mesin Video** (otomatis). Untuk pasang manual:
 ## Pengaturan manual
 1. Klik **Use this template**, buat repo **Public** (menit Actions gratis tanpa batas).
 2. Edit `channel.json`: `brand` (nama channel), `videos_per_day`.
+   Niche bebas: isi `"niche_mode": "custom"`, `"niche"` (topik channel), dan opsional `categories`, `tags`,
+   `cta_comment`, `subscribe_line`. Memakai `prompt_niche.txt`. Mode `whatif` memakai format asli Parallel Earth (3D).
 3. Settings > Secrets and variables > Actions, isi:
    - `GEMINI_API_KEY` (aistudio.google.com)
    - `TELEGRAM_BOT_TOKEN` (@BotFather; kirim /start ke botmu)

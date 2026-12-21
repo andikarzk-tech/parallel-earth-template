@@ -73,6 +73,28 @@ HOOKS = {
 EXPLORE = 0.3     # share of choices spent on trying new things
 FOCUS_CATS = ['planet earth', 'space', 'everyday life']   # outlier viral What-If Des 2026: fisika skala planet + 'X hilang 5 detik'
 FOCUS_SHARE = 0.6  # 60% topik dari kategori terbukti viral, sisanya eksperimen
+
+# --- Mode niche bebas (channel.json: "niche_mode": "custom"). Mode asli = What If sains. ---
+NICHE_MODE = (_CH.get('niche_mode') or 'whatif') == 'custom'
+NICHE = str(_CH.get('niche') or '').strip()
+FRAME_PRE, FRAME_POST = 'What if ', '?'
+TOPIC_KIND = '"What if" topic'
+YT_TITLE_RULE = ('\nAlso add these top-level keys: "yt_title" (max 55 chars before " #shorts": "What If ...?" + ONE emoji from 😱 💀 🤯 🌍, '
+                 'keep the time limit if the topic has one, nothing else, ends with #shorts), ')
+TAGS_EXTRA = ['what if', 'science']
+CTA_COMMENT = 'Which world would you choose? Tell Terra and Para in the comments!'
+SUB_LINE = 'Subscribe for a new parallel world every day.'
+if NICHE_MODE:
+    PROMPT = open(os.path.join(ROOT, 'prompt_niche.txt'), encoding='utf-8').read().replace('{BRAND}', BRAND).replace('{NICHE}', NICHE)
+    GENES['category'] = [str(c) for c in (_CH.get('categories') or [NICHE])][:10]
+    FOCUS_CATS = GENES['category'][:3]
+    FRAME_PRE, FRAME_POST = '', ''
+    TOPIC_KIND = f'topic for a channel about "{NICHE}"'
+    YT_TITLE_RULE = ('\nAlso add these top-level keys: "yt_title" (max 55 chars before " #shorts": a curiosity-driven title about the topic '
+                     '+ ONE fitting emoji, nothing else, ends with #shorts), ')
+    TAGS_EXTRA = [str(t) for t in (_CH.get('tags') or [])][:8]
+    CTA_COMMENT = str(_CH.get('cta_comment') or 'What do you think? Tell us in the comments!')
+    SUB_LINE = str(_CH.get('subscribe_line') or f'Subscribe to {BRAND} for a new one every day.')
 RECENT_DAYS = 14   # subjek yang sudah dipakai 14 hari terakhir dilarang muncul lagi
 CAT_GAP = 3        # kategori yang sama tidak boleh muncul di 3 video terakhir
 MIN_AGE_H = 12    # a video needs this many hours online before it is judged
@@ -312,9 +334,9 @@ def pick_model():
 
 
 def ask_gemini(models, avoid, genes, brief, topic=None, next_cat='space', banned=()):
-    topic_txt = (f'TOPIC (use exactly this): What if {topic}?' if topic else
-                 f'TOPIC: invent ONE fresh, surprising "What if" topic yourself in the category "{genes["category"]}".')
-    user = (PROMPT + f'\n\n{topic_txt}\nNEXT TOPIC (you choose it): a fresh, surprising "What if" in the category "{next_cat}". '
+    topic_txt = (f'TOPIC (use exactly this): {FRAME_PRE}{topic}{FRAME_POST}' if topic else
+                 f'TOPIC: invent ONE fresh, surprising {TOPIC_KIND} yourself in the category "{genes["category"]}".')
+    user = (PROMPT + f'\n\n{topic_txt}\nNEXT TOPIC (you choose it): a fresh, surprising {TOPIC_KIND} in the category "{next_cat}". '
             'Tease it in the brand scene and put it in "next_topic".\n'
             'Both must be different from all of these already-made topics:\n- ' + '\n- '.join(avoid[-150:] or ['(none yet)']) +
             '\nBANNED SUBJECTS (used in the last 14 days, do NOT build the topic or next topic around any of them): '
@@ -326,9 +348,10 @@ def ask_gemini(models, avoid, genes, brief, topic=None, next_cat='space', banned
             f'\nUse accent "{genes["accent"]}", style "{genes["style"]}".'
             f'\n{FXLEVEL.get(genes.get("fxlevel"), FXLEVEL["light"])}'
             f'\n\n{brief}'
-            '\nAlso add these top-level keys: "yt_title" (max 55 chars before " #shorts": "What If ...?" + ONE emoji from 😱 💀 🤯 🌍, '
-            'keep the time limit if the topic has one, nothing else, ends with #shorts), '
-            '"description" (2 short sentences), "hashtags" (5-8 hashtags in one string).')
+            + (YT_TITLE_RULE + '"description" (2 short sentences), "hashtags" (5-8 hashtags in one string).'))
+    if NICHE_MODE:
+        user = user.replace('of the what-if', 'of the topic').replace('"I live in that world"', '"hello"')
+
     for rnd in range(3):
         if rnd:
             log(f'All Gemini models busy, waiting {90 * rnd} s before round {rnd + 1}')
@@ -352,7 +375,7 @@ def polish(models, cfg):
     """Second Gemini pass: retention + fact check. Falls back to the original on any problem."""
     keep = {k: cfg.get(k) for k in ('next_topic', 'accent', 'style')}
     try:
-        better = try_models(models[:3], EDITOR.replace('Parallel Earth', BRAND) + '\n\n' + json.dumps(cfg, ensure_ascii=False))
+        better = try_models(models[:3], EDITOR.replace('Parallel Earth', BRAND).replace('science fact-checker', 'fact-checker' if NICHE_MODE else 'science fact-checker') + '\n\n' + json.dumps(cfg, ensure_ascii=False))
         if better and len(better.get('scenes', [])) == len(cfg['scenes']):
             better.update({k: v for k, v in keep.items() if v})
             for a, b in zip(cfg['scenes'], better['scenes']):   # never lose the visual fields
@@ -458,7 +481,7 @@ def publish_time(slot):
 
 def tags_from(hashtags):
     tags = [w.lstrip('#') for w in re.split(r'[\s,]+', hashtags or '') if w.strip('#')]
-    return list(dict.fromkeys(tags + ['what if', 'science', BRAND]))[:15]
+    return list(dict.fromkeys(tags + TAGS_EXTRA + [BRAND]))[:15]
 
 
 def yt_upload(path, title, desc, tags, slot):
@@ -500,8 +523,8 @@ def yt_short(path, cfg, idx):
     title = str(cfg.get('yt_title') or cfg.get('title') or 'What If?').strip()
     if '#shorts' not in title.lower() and len(title) < 90:
         title += ' #shorts'
-    desc = (f"{cfg.get('description', '')}\n\nWhich world would you choose? Tell Terra and Para in the comments!\n"
-            f"Subscribe for a new parallel world every day.\n\nStock footage: Pixabay\n\n{cfg.get('hashtags', '')}")
+    desc = (f"{cfg.get('description', '')}\n\n{CTA_COMMENT}\n"
+            f"{SUB_LINE}\n\nStock footage: Pixabay\n\n{cfg.get('hashtags', '')}")
     slot = YT_SLOTS[(idx - 1) % len(YT_SLOTS)]
     return yt_upload(path, title, desc, tags_from(cfg.get('hashtags', '')), slot)
 
@@ -731,6 +754,10 @@ SIM_KEYWORDS = [('moon', ['moon']), ('meteor', ['asteroid', 'meteor', 'comet', '
 def apply_look(cfg):
     """Winner layout: full-screen realistic scene, question on top, timer, no HUD/mascots until the end, no CTA card."""
     cfg['look'] = 'pov'
+    if NICHE_MODE:   # niche bebas: tanpa simulasi 3D dan tanpa timer fisika
+        cfg['timer'] = 0
+        cfg['scenes'] = [x for x in cfg['scenes'] if str(x.get('type', '')).lower() != 'cta']
+        return
     m_ = re.search(r'for (?:just )?(\d+(?:\.\d+)?) seconds?', cfg.get('title', '') + ' ' + cfg.get('yt_title', ''), re.I)
     try:
         cfg['timer'] = float(cfg.get('timer') or (m_.group(1) if m_ else 0))
@@ -778,7 +805,7 @@ def main():
         made += preview_run(cid)
     if MODE in ('auto', 'daily', 'both'):
         made += daily_run(cid)
-    if MODE in ('compile', 'both') or (MODE == 'auto' and WIB.weekday() == 6):
+    if not NICHE_MODE and (MODE in ('compile', 'both') or (MODE == 'auto' and WIB.weekday() == 6)):
         try:
             made += compile_run(cid)
         except Exception as e:
