@@ -159,6 +159,19 @@ def face(ctx, cx, cy, r, expr='happy', mouth=0.0, t=0.0, who='me', hair_lag=0.0,
     if back:  # seen from behind: just the back of the head and the hair
         return
 
+    if who == 'me' and LOOK['beard'] and not side:
+        ctx.save()
+        ellipse(ctx, cx, cy, r, r * 0.94)
+        ctx.clip()
+        ctx.move_to(cx - r * 1.02, cy + r * 0.12)
+        ctx.curve_to(cx - r * 0.95, cy + r * 0.50, cx - r * 0.55, cy + r * 0.62, cx, cy + r * 0.60)
+        ctx.curve_to(cx + r * 0.55, cy + r * 0.62, cx + r * 0.95, cy + r * 0.50, cx + r * 1.02, cy + r * 0.12)
+        ctx.line_to(cx + r * 1.05, cy + r * 1.1)
+        ctx.line_to(cx - r * 1.05, cy + r * 1.1)
+        ctx.close_path()
+        fill_stroke(ctx, LOOK['beard_col'], lw)
+        ctx.restore()
+
     # eyebrows
     brow = {'angry': (0.10, -0.10), 'sad': (-0.08, 0.08), 'cry': (-0.08, 0.08), 'shock': (-0.10, 0.0),
             'panic': (-0.06, 0.05), 'smug': (0.02, -0.06), 'confused': (-0.10, 0.06)}.get(expr, (0.0, 0.0))
@@ -220,6 +233,24 @@ def face(ctx, cx, cy, r, expr='happy', mouth=0.0, t=0.0, who='me', hair_lag=0.0,
         ctx.set_source_rgb(*WHITE)
         ctx.arc(ex + r * (look + 0.03) + jitter, ey - r * 0.03, r * 0.03, 0, 2 * math.pi)
         ctx.fill()
+
+    if who == 'me' and LOOK['glasses']:
+        ctx.set_line_width(lw * 1.2)
+        for sx, ex_k in eye_sides:
+            ex, ey = cx + sx * r * ex_k, cy - r * 0.14
+            ctx.arc(ex, ey, r * 0.31, 0, 2 * math.pi)
+            ctx.set_source_rgba(1, 1, 1, 0.22)
+            ctx.fill_preserve()
+            ctx.set_source_rgb(*NAVY)
+            ctx.stroke()
+        if not side:
+            ctx.move_to(cx - r * 0.05, cy - r * 0.16)
+            ctx.line_to(cx + r * 0.05, cy - r * 0.16)
+            ctx.stroke()
+        else:
+            ctx.move_to(cx + r * 0.46 - r * 0.31, cy - r * 0.16)
+            ctx.line_to(cx - r * 0.12, cy - r * 0.08)
+            ctx.stroke()
 
     # cheeks
     ctx.set_source_rgba(*CHEEK, 0.75 if expr in ('love', 'smug') else 0.5)
@@ -472,6 +503,48 @@ CAST = {
     'friend': {'skin': (0.82, 0.60, 0.42), 'shirt': (1.0, 0.55, 0.30), 'pants': (0.30, 0.45, 0.70), 'shoes': (0.95, 0.95, 0.95)},
     'mom': {'skin': (1.0, 0.84, 0.72), 'shirt': (0.85, 0.40, 0.60), 'pants': (0.55, 0.30, 0.50), 'shoes': (0.40, 0.20, 0.30)},
 }
+
+
+# ---------------------------------------------------------------- user-customisable main character
+SKIN_TONES = {'light': (1.0, 0xCF / 255, 0xA8 / 255), 'fair': (0.98, 0.84, 0.72), 'tan': (0.88, 0.69, 0.50),
+              'brown': (0.70, 0.50, 0.34), 'dark': (0.47, 0.32, 0.22)}
+HAIR_STYLES = ('spiky', 'short', 'long', 'bun', 'beanie', 'cap', 'bald')
+LOOK = {'hair': 'spiky', 'hair_col': NAVY, 'beard_col': (0.20, 0.16, 0.14), 'glasses': False, 'beard': False}
+
+
+def _col(v, default):
+    """'#RRGGBB' or a skin-tone name -> (r, g, b) floats; anything else -> default."""
+    try:
+        if isinstance(v, str):
+            v = v.strip()
+            if v.lower() in SKIN_TONES:
+                return SKIN_TONES[v.lower()]
+            if len(v) == 7 and v[0] == '#':
+                return tuple(int(v[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    except Exception:
+        pass
+    return default
+
+
+def apply_character(ch):
+    """Override the look of the main character ('me') from a dict (channel.json -> "character")."""
+    if not isinstance(ch, dict):
+        return
+    me = CAST['me']
+    me['skin'] = _col(ch.get('skin'), me['skin'])
+    me['shirt'] = _col(ch.get('shirt'), me['shirt'])
+    me['pants'] = _col(ch.get('pants'), me['pants'])
+    st = str(ch.get('hair', 'spiky')).lower()
+    LOOK['hair'] = st if st in HAIR_STYLES else 'spiky'
+    LOOK['hair_col'] = _col(ch.get('hair_color'), NAVY)
+    solid = LOOK['hair'] in ('spiky', 'short', 'long', 'bun')
+    LOOK['beard_col'] = _col(ch.get('beard_color'), LOOK['hair_col'] if solid and LOOK['hair_col'] != NAVY else (0.20, 0.16, 0.14))
+    LOOK['glasses'] = bool(ch.get('glasses'))
+    LOOK['beard'] = bool(ch.get('beard'))
+
+
+apply_character(_CH.get('character'))
+
 ACTIONS = ('sit', 'idle', 'talk', 'walk', 'run', 'jump', 'fall', 'facepalm', 'shrug', 'point', 'dance', 'sleep', 'shiver', 'type', 'celebrate')
 OTHERS = ('none', 'boss', 'friend', 'mom', 'cat')
 FXS = ('none', 'impact', 'speed', 'sparkle', 'rain', 'idea', 'hearts', 'stars', 'fire')
@@ -555,8 +628,47 @@ def paper_sign(ctx, x, y, s, text, rot=0.0):
 
 def hair(ctx, cx, cy, r, who, expr, lag, lw):
     ctx.set_source_rgb(*NAVY)
+    if who == 'me' and LOOK['hair'] != 'spiky':
+        hc, st = LOOK['hair_col'], LOOK['hair']
+        if st == 'bald':
+            return
+        if st in ('short', 'long', 'bun'):
+            if st == 'bun':
+                ellipse(ctx, cx, cy - r * 1.02, r * 0.30, r * 0.26)
+                fill_stroke(ctx, hc, lw)
+            if st == 'long':
+                for sx in (-1, 1):
+                    ellipse(ctx, cx + sx * r * 0.90, cy + r * 0.25, r * 0.22, r * 0.70)
+                    fill_stroke(ctx, hc, lw)
+            ctx.move_to(cx - r * 0.97, cy - r * 0.12)
+            ctx.curve_to(cx - r * 1.02, cy - r * 1.08, cx + r * 1.02, cy - r * 1.08, cx + r * 0.97, cy - r * 0.12)
+            ctx.curve_to(cx + r * 0.55, cy - r * 0.58, cx - r * 0.15, cy - r * 0.50, cx - r * 0.97, cy - r * 0.12)
+            fill_stroke(ctx, hc, lw)
+        elif st == 'beanie':
+            ctx.move_to(cx - r * 0.97, cy - r * 0.52)
+            ctx.curve_to(cx - r * 1.0, cy - r * 1.40, cx + r * 1.0, cy - r * 1.40, cx + r * 0.97, cy - r * 0.52)
+            ctx.close_path()
+            fill_stroke(ctx, hc, lw)
+            ctx.rectangle(cx - r * 1.0, cy - r * 0.76, r * 2.0, r * 0.26)
+            fill_stroke(ctx, shade(hc, 0.78), lw)
+            ellipse(ctx, cx, cy - r * 1.28, r * 0.15, r * 0.15)
+            fill_stroke(ctx, shade(hc, 0.78), lw)
+        elif st == 'cap':
+            for pts in (((-0.95, -0.30), (-0.95, -1.15), (0.95, -1.15), (0.95, -0.30)),):
+                ctx.move_to(cx + pts[0][0] * r, cy + pts[0][1] * r)
+                ctx.curve_to(cx + pts[1][0] * r, cy + pts[1][1] * r, cx + pts[2][0] * r, cy + pts[2][1] * r,
+                             cx + pts[3][0] * r, cy + pts[3][1] * r)
+                ctx.close_path()
+                fill_stroke(ctx, hc, lw)
+            ctx.move_to(cx + r * 0.30, cy - r * 0.36)
+            ctx.curve_to(cx + r * 0.9, cy - r * 0.42, cx + r * 1.35, cy - r * 0.30, cx + r * 1.40, cy - r * 0.22)
+            ctx.line_to(cx + r * 0.30, cy - r * 0.26)
+            ctx.close_path()
+            fill_stroke(ctx, shade(hc, 0.82), lw)
+        return
     if who == 'me':
         up = 1.45 if expr in ('shock', 'panic') else 1.0
+        ctx.set_source_rgb(*(LOOK['hair_col']))
         ctx.set_line_width(lw * 1.3)
         for dx, h, lean in ((-0.18, 0.30, -0.12), (0.0, 0.40, 0.0), (0.18, 0.28, 0.14)):
             x0, y0 = cx + dx * r, cy - r * 0.90

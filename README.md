@@ -22,3 +22,21 @@ Dibuat lewat **Pabrik Mesin Video** (otomatis). Untuk pasang manual:
 4. Tab Actions > Daily Videos > Run workflow.
 
 Jadwal ada di `.github/workflows/daily.yml` (waktu UTC; WIB = UTC+7).
+
+## Karakter utama (gaya karikatur)
+
+Tambahkan blok `character` di `channel.json` (semua kolom opsional, bawaan = tampilan standar):
+
+```json
+"character": {
+  "skin": "brown",          // light | fair | tan | brown | dark | #RRGGBB
+  "shirt": "#E53935",
+  "pants": "#263238",
+  "hair": "short",          // spiky | short | long | bun | beanie | cap | bald
+  "hair_color": "#2B1B12",
+  "glasses": true,
+  "beard": false,
+  "beard_color": "#2B1B12"
+}
+```
+Hanya tokoh utama yang bisa diubah. Tokoh pendukung (bos, teman, ibu, kucing) tetap bawaan.
