@@ -12,6 +12,8 @@ Dibuat lewat **Pabrik Mesin Video** (otomatis). Untuk pasang manual:
 2. Edit `channel.json`: `brand` (nama channel), `videos_per_day`.
    Niche bebas: isi `"niche_mode": "custom"`, `"niche"` (topik channel), dan opsional `categories`, `tags`,
    `cta_comment`, `subscribe_line`. Memakai `prompt_niche.txt`. Mode `whatif` memakai format asli Parallel Earth (3D).
+   Gaya visual niche bebas: `"visual": "cartoon"` (karakter kepala besar, `daily_cartoon.py`) atau `"event"` (ilustrasi + footage stok).
+   Gaya karikatur paling bagus dengan `CF_ACCOUNT_ID` + `CF_API_TOKEN` (latar kartun AI sesuai cerita).
 3. Settings > Secrets and variables > Actions, isi:
    - `GEMINI_API_KEY` (aistudio.google.com)
    - `TELEGRAM_BOT_TOKEN` (@BotFather; kirim /start ke botmu)
