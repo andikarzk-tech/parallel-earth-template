@@ -40,3 +40,18 @@ Tambahkan blok `character` di `channel.json` (semua kolom opsional, bawaan = tam
 }
 ```
 Hanya tokoh utama yang bisa diubah. Tokoh pendukung (bos, teman, ibu, kucing) tetap bawaan.
+
+## Tema dan durasi (gaya karikatur)
+
+```json
+"theme": "humor",        // humor | edu | ad | story
+"duration": 30,          // detik: 20 sampai 90
+"product": {             // hanya untuk theme "ad"
+  "name": "Kopi Gayo 250g", "about": "biji kopi arabika sangrai medium",
+  "benefits": ["aroma kuat", "tidak pahit"], "audience": "pecinta kopi rumahan",
+  "price": "Rp75.000", "cta": "Klik link di bio"
+}
+```
+- `humor`: relatable dan lucu (bawaan). `edu`: fakta dan penjelasan. `story`: cerita pendek beralur. `ad`: iklan produk.
+- Iklan memakai hanya fakta dari `product`. Naskah dilarang membuat ulasan, angka, diskon, atau klaim kesehatan yang tidak ada di sana.
+- Video makin panjang, makin lama render di GitHub Actions.

@@ -25,6 +25,32 @@ except Exception:
 BRAND = (os.environ.get('CHANNEL_NAME') or CH.get('brand') or 'My Channel').strip()
 NICHE = str(CH.get('niche') or 'relatable everyday life').strip()
 CATS = [str(c) for c in (CH.get('categories') or [NICHE])]
+THEMES = ('humor', 'edu', 'ad', 'story')
+THEME = str(CH.get('theme') or 'humor').lower()
+if THEME not in THEMES:
+    THEME = 'humor'
+try:
+    DURATION = max(20, min(90, int(CH.get('duration') or 30)))
+except (TypeError, ValueError):
+    DURATION = 30
+WORDS_MIN, WORDS_MAX = int(DURATION * 2.3), int(DURATION * 3.0)
+SC_MIN = max(4, round(DURATION / 6))
+SC_MAX = max(SC_MIN + 1, round(DURATION / 4.5))
+_P = CH.get('product') if isinstance(CH.get('product'), dict) else {}
+
+
+def _t(v, n):
+    return re.sub(r'[\r\n<>]+', ' ', str(v or '')).strip()[:n]
+
+
+PRODUCT = {'name': _t(_P.get('name'), 80), 'about': _t(_P.get('about'), 300),
+           'benefits': [_t(b, 100) for b in (_P.get('benefits') or [])[:5] if _t(b, 100)],
+           'audience': _t(_P.get('audience'), 120), 'price': _t(_P.get('price'), 40), 'cta': _t(_P.get('cta'), 80)}
+AD_ANGLES = ['a relatable daily problem and the product as the fix', 'the single strongest benefit, shown in action',
+             'who the product is for and when they will love it', 'a before-and-after feeling (no fake numbers)',
+             'a surprising question that leads to the product', 'a quick "3 reasons" list from the given benefits']
+if THEME == 'ad':
+    CATS = AD_ANGLES
 VOICE = str(CH.get('voice') or 'am_puck')
 N = int(os.environ.get('VIDEOS') or CH.get('videos_per_day') or 2)
 KEY = os.environ.get('GEMINI_API_KEY', '').strip()
@@ -54,20 +80,15 @@ def err(e):
     return scrub(f'{type(e).__name__}: {str(e)[:200]}')
 
 
-PROMPT = """You write daily YouTube Shorts / Instagram Reels for "{BRAND}", a channel about: {NICHE}.
-The ONLY character is one cartoon guy with a huge head (the host). Global English audience.
-He can speak in first person ("me") when the moment is relatable, or talk to the viewer ("you") when he explains something.
+PROMPT = """{INTRO}
 
-Write {N} NEW videos. Video number k MUST be about the k-th category below (inside the niche), each a different topic.
-Categories: {CATS}
+{TOPICS}
 Avoid these past titles: {AVOID}
 
 Rules for every video:
-- 5 to 7 scenes, total narration 70 to 95 words (about 30 seconds). First scene = the hook: an instantly interesting or relatable moment.
-- Last scene is a punchline or twist that makes people comment or share ("tag someone who...", or a question to the viewer).
-- Every scene teaches or shows ONE concrete, accurate thing from the niche, told with humor. Facts must be correct; say "could" or "might" when unsure.
-- "say": casual, short sentences, funny. No profanity, no real people, brands or copyrighted characters.
-- "caption": 2-6 word meme caption shown on screen (different wording from the narration).
+{RULES}
+- "say": casual, short sentences. No profanity, no real people, brands or copyrighted characters.
+- "caption": 2-6 word caption shown on screen (different wording from the narration).
 - "expression": one of happy, shock, panic, sleepy, angry, sad, smug, cry, love, confused.
 - "action": what he physically does (ACT it out, vary it every scene): one of idle, talk, sit, walk, run, jump, fall,
   facepalm, shrug, point, dance, sleep, shiver, type, celebrate. "sit" = sitting on an office chair (work, class, cafe, waiting): use it in 1-2 scenes.
@@ -78,7 +99,7 @@ Rules for every video:
   phone/coffee/wallet/money are held in his hand; laptop sits on a desk (pair with action "type"); food is a plate on a table;
   alarm stands on a nightstand; clock hangs on the wall; bed + action "sleep" = he lies in bed under a blanket.
 - "sign": OPTIONAL, 1-4 words printed on a paper/note he holds up when a document tells the joke or fact (e.g. "BILL: $900", "8 HOURS"); only with prop none. Otherwise "".
-- "setting": short description of an EMPTY cartoon background place (no people) that fits the scene and the niche,
+- "setting": short description of an EMPTY cartoon background place (no people) that fits the scene and the topic,
   e.g. "messy bedroom at night with window". Keep the same text for consecutive scenes in the same place.
 - "title": under 60 chars, curiosity + relatable.
 - "description": 1-2 sentences + a question for the comments.
@@ -87,6 +108,51 @@ Rules for every video:
 Return ONLY JSON: {"videos": [{"title": "...", "description": "...", "hashtags": "...",
 "scenes": [{"setting": "...", "expression": "...", "action": "...", "other": "...", "other_expression": "...",
 "fx": "...", "prop": "...", "sign": "", "caption": "...", "say": "..."}]}]}"""
+
+_HOST = 'The ONLY recurring character is one cartoon guy with a huge head (the host). Global English audience.'
+_LEN = ('- {SC_MIN} to {SC_MAX} scenes, total narration {WORDS_MIN} to {WORDS_MAX} words (about {DUR} seconds). '
+        'The video MUST feel complete at that length: do not stop early and do not pad.')
+THEME_PARTS = {
+    'humor': {
+        'intro': 'You write daily YouTube Shorts / Instagram Reels for "{BRAND}", a channel about: {NICHE}.\n' + _HOST +
+                 '\nHe can speak in first person ("me") when the moment is relatable, or talk to the viewer ("you") when he explains something.',
+        'topics': 'Write {N} NEW videos. Video number k MUST be about the k-th category below (inside the niche), each a different topic.\nCategories: {CATS}',
+        'rules': _LEN + """
+- First scene = the hook: an instantly interesting or relatable moment.
+- Last scene is a punchline or twist that makes people comment or share ("tag someone who...", or a question to the viewer).
+- Every scene teaches or shows ONE concrete, accurate thing from the niche, told with humor. Facts must be correct; say "could" or "might" when unsure.""",
+    },
+    'edu': {
+        'intro': 'You write daily educational YouTube Shorts / Instagram Reels for "{BRAND}", a channel about: {NICHE}.\n' + _HOST +
+                 '\nHe explains things to the viewer ("you") in a friendly, clear way.',
+        'topics': 'Write {N} NEW videos. Video number k MUST be about the k-th category below (inside the niche), each a different topic.\nCategories: {CATS}',
+        'rules': _LEN + """
+- First scene = the hook: a surprising question or claim the viewer wants answered.
+- Every scene gives ONE concrete, accurate fact or step in plain words. Only light humor. Facts must be correct; say "could" or "might" when unsure. No medical, legal or financial advice.
+- Last scene = a one-line takeaway plus a question to the viewer.""",
+    },
+    'ad': {
+        'intro': 'You write short product ad videos (YouTube Shorts / Reels / TikTok) for the brand "{BRAND}".\n'
+                 'PRODUCT FACTS (use ONLY these facts, never invent any, and write the video in English even if the facts are in another language):\n{PRODUCT}\n' + _HOST +
+                 '\nHe is the friendly presenter of the product.',
+        'topics': 'Write {N} NEW ad videos for the SAME product. Video number k MUST use the k-th angle below, so every video feels different.\nAngles: {CATS}',
+        'rules': _LEN + """
+- Structure: hook in the first 3 seconds (a relatable problem or a surprising question) -> the problem -> product reveal (say the product name) -> 2 or 3 benefits taken from the product facts -> a clear call to action.
+- The last scene narration ends with the call to action from the product facts (if none is given: "Check the link to learn more").
+- NEVER invent reviews, testimonials, statistics, prices, discounts, awards, guarantees, or medical, health or income claims. No "best in the world" claims. No competitor names.
+- A price may appear in "sign" only if it is in the product facts. Keep it fun and honest; show the product through props, signs and reactions.
+- "description": 1-2 sentences about the product + the call to action.""",
+    },
+    'story': {
+        'intro': 'You write short animated stories (YouTube Shorts / Instagram Reels) for "{BRAND}", a channel about: {NICHE}.\n' + _HOST +
+                 '\nHe is the main character; other characters join through "other". Tell the story in first person or with a light narrator voice.',
+        'topics': 'Write {N} NEW complete mini-stories. Story number k MUST grow from the k-th premise below, each a different story.\nPremises: {CATS}',
+        'rules': _LEN + """
+- Every story has a clear arc: setup (scene 1 is also the hook), a problem or conflict, an escalation, and a twist or payoff in the last scene.
+- Every scene moves the plot forward. Use a real range of emotions and vary actions, "other" characters and settings.
+- Family-friendly. End with something that makes people comment (a question, a cliffhanger, or a sweet payoff).""",
+    },
+}
 
 
 def done_titles():
@@ -111,7 +177,7 @@ def pick_models():
 
 def valid(v):
     sc = v.get('scenes') if isinstance(v, dict) else None
-    if not v.get('title') or not isinstance(sc, list) or not 3 <= len(sc) <= 9:
+    if not v.get('title') or not isinstance(sc, list) or not 3 <= len(sc) <= SC_MAX + 6:
         return False
     for s in sc:
         if not isinstance(s, dict) or not str(s.get('say', '')).strip():
@@ -126,13 +192,38 @@ def valid(v):
     return True
 
 
+def product_text():
+    p = PRODUCT
+    lines = [f"- Name: {p['name'] or 'the product'}"]
+    if p['about']:
+        lines.append(f"- What it is: {p['about']}")
+    if p['benefits']:
+        lines.append('- Benefits: ' + '; '.join(p['benefits']))
+    if p['audience']:
+        lines.append(f"- For: {p['audience']}")
+    if p['price']:
+        lines.append(f"- Price: {p['price']}")
+    if p['cta']:
+        lines.append(f"- Call to action: {p['cta']}")
+    return '\n'.join(lines)
+
+
+def build_prompt(n, cats, avoid):
+    part = THEME_PARTS[THEME]
+    pr = PROMPT.replace('{INTRO}', part['intro']).replace('{TOPICS}', part['topics']).replace('{RULES}', part['rules'])
+    pr = pr.replace('{PRODUCT}', product_text() if THEME == 'ad' else '')
+    for k, v in (('{SC_MIN}', SC_MIN), ('{SC_MAX}', SC_MAX), ('{WORDS_MIN}', WORDS_MIN), ('{WORDS_MAX}', WORDS_MAX), ('{DUR}', DURATION)):
+        pr = pr.replace(k, str(v))
+    return (pr.replace('{BRAND}', BRAND).replace('{NICHE}', NICHE).replace('{N}', str(n))
+            .replace('{CATS}', '; '.join(f'{i + 1}) {c}' for i, c in enumerate(cats)))
+            .replace('{AVOID}', '; '.join(avoid[-60:]) or 'none'))
+
+
 def ask_gemini(n, avoid):
     cats = random.sample(CATS, min(n, len(CATS)))
     while len(cats) < n:
         cats.append(random.choice(CATS))
-    prompt = (PROMPT.replace('{BRAND}', BRAND).replace('{NICHE}', NICHE).replace('{N}', str(n))
-              .replace('{CATS}', '; '.join(f'{i + 1}) {c}' for i, c in enumerate(cats)))
-              .replace('{AVOID}', '; '.join(avoid[-60:]) or 'none'))
+    prompt = build_prompt(n, cats, avoid)
     last = None
     models = pick_models()
     log('Gemini models to try:', models[:4])
