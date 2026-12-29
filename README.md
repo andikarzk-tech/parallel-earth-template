@@ -55,3 +55,15 @@ Hanya tokoh utama yang bisa diubah. Tokoh pendukung (bos, teman, ibu, kucing) te
 - `humor`: relatable dan lucu (bawaan). `edu`: fakta dan penjelasan. `story`: cerita pendek beralur. `ad`: iklan produk.
 - Iklan memakai hanya fakta dari `product`. Naskah dilarang membuat ulasan, angka, diskon, atau klaim kesehatan yang tidak ada di sana.
 - Video makin panjang, makin lama render di GitHub Actions.
+
+## Bahasa video (Inggris atau Indonesia)
+
+`channel.json` punya `"language": "en"` (bawaan) atau `"id"`, plus `"tts_voice"` untuk bahasa Indonesia.
+
+- **Inggris:** suara Kokoro, gratis, jalan di runner GitHub.
+- **Indonesia:** naskah, caption, dan subtitle ditulis Gemini dalam bahasa Indonesia, suara dari **Gemini TTS** memakai
+  `GEMINI_API_KEY` yang sama (`tts_gemini.py`). Kokoro tidak punya suara Indonesia, dan model Kokoro tidak diunduh untuk mode ini.
+- Hanya untuk gaya karikatur dan animasi 3D. Format What If dan gaya "ilustrasi AI + footage" tetap Inggris.
+- Model TTS Gemini masih berstatus preview. Nama model dan kuota gratisnya bisa berubah. Untuk memaksa model tertentu isi
+  `"tts_model"` di `channel.json`. Kalau kuota habis, run berhenti dengan pesan di Telegram, bukan diam-diam pindah ke suara Inggris.
+- Suara Indonesia dari Piper/MMS sengaja tidak dipakai: lisensi datasetnya non-komersial (CC BY-NC-SA / CC BY-NC).

@@ -122,7 +122,7 @@ def main():
         tts = dc.fake_tts
     else:
         vids = dc.ask_gemini(dc.N, dc.done_titles())
-        tts = make_tts()
+        tts = dc.pick_tts() or make_tts()
     for i, v in enumerate(vids, 1):
         v['voice'] = dc.VOICE
         dc.log(f'--- Video 3D {i}/{len(vids)}: {v["title"]}')

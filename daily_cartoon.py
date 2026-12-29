@@ -51,7 +51,11 @@ AD_ANGLES = ['a relatable daily problem and the product as the fix', 'the single
              'a surprising question that leads to the product', 'a quick "3 reasons" list from the given benefits']
 if THEME == 'ad':
     CATS = AD_ANGLES
-VOICE = str(CH.get('voice') or 'am_puck')
+LANG = 'id' if str(CH.get('language') or 'en').lower() == 'id' else 'en'
+if LANG == 'id':
+    VOICE = str(CH.get('tts_voice') or 'Kore')
+else:
+    VOICE = str(CH.get('voice') or 'am_puck')
 N = int(os.environ.get('VIDEOS') or CH.get('videos_per_day') or 2)
 KEY = os.environ.get('GEMINI_API_KEY', '').strip()
 TG = os.environ.get('TELEGRAM_BOT_TOKEN', '').strip()
@@ -110,6 +114,11 @@ Return ONLY JSON: {"videos": [{"title": "...", "description": "...", "hashtags":
 "fx": "...", "prop": "...", "sign": "", "caption": "...", "say": "..."}]}]}"""
 
 _HOST = 'The ONLY recurring character is one cartoon guy with a huge head (the host). Global English audience.'
+_LANG_ID = ('\nLANGUAGE (very important): the audience is Indonesian. Write "title", "description", "hashtags" (mix Indonesian tags with #shorts), '
+            '"say", "caption" and "sign" in natural, casual everyday Indonesian (kamu/aku, short spoken sentences), NOT in English. '
+            'Write "say" so a text-to-speech voice reads it correctly: spell numbers and symbols as words ("62,5 persen", "dua puluh"), '
+            'no abbreviations, no emoji. Keep "setting", "expression", "action", "other", "fx" and "prop" in English exactly as listed '
+            '(they are codes and background prompts, never shown or spoken).')
 _LEN = ('- {SC_MIN} to {SC_MAX} scenes, total narration {WORDS_MIN} to {WORDS_MAX} words (about {DUR} seconds). '
         'The video MUST feel complete at that length: do not stop early and do not pad.')
 THEME_PARTS = {
@@ -212,6 +221,12 @@ def build_prompt(n, cats, avoid):
     part = THEME_PARTS[THEME]
     pr = PROMPT.replace('{INTRO}', part['intro']).replace('{TOPICS}', part['topics']).replace('{RULES}', part['rules'])
     pr = pr.replace('{PRODUCT}', product_text() if THEME == 'ad' else '')
+    if LANG == 'id':
+        pr = (pr.replace('Global English audience.', 'Indonesian audience.')
+                .replace('write the video in English even if the facts are in another language', 'write the video in Indonesian even if the facts are in another language')
+                .replace('"Check the link to learn more"', '"Cek tautannya untuk info lengkap"')
+                .replace('("tag someone who...", or a question to the viewer)', '("tag temanmu yang...", or a question to the viewer)')
+              + _LANG_ID)
     for k, v in (('{SC_MIN}', SC_MIN), ('{SC_MAX}', SC_MAX), ('{WORDS_MIN}', WORDS_MIN), ('{WORDS_MAX}', WORDS_MAX), ('{DUR}', DURATION)):
         pr = pr.replace(k, str(v))
     return (pr.replace('{BRAND}', BRAND).replace('{NICHE}', NICHE).replace('{N}', str(n))
@@ -285,6 +300,14 @@ def fake_tts(txt, voice, speed):
     return (0.2 * np.sin(2 * np.pi * 140 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 4 * t))).astype(np.float32)
 
 
+def pick_tts():
+    """None = suara Kokoro bawaan mesin (Inggris). Bahasa Indonesia = suara Gemini TTS dengan kunci pengguna."""
+    if LANG != 'id':
+        return None
+    import tts_gemini
+    return tts_gemini.make_tts(KEY, str(CH.get('tts_model') or os.environ.get('GEMINI_TTS_MODEL') or ''), log=log)
+
+
 def main():
     cid = chat_id()
     os.makedirs(OUT, exist_ok=True)
@@ -294,10 +317,11 @@ def main():
         vids = [json.load(open(os.path.join(ROOT, 'cartoon', 'sample.json'), encoding='utf-8'))]
     else:
         vids = ask_gemini(N, done_titles())
+    tts_real = None if MOCK else pick_tts()
     for i, v in enumerate(vids, 1):
         v['voice'] = VOICE
         log(f'--- Video {i}/{len(vids)}: {v["title"]}')
-        path = engine.build(v, OUT, log=log, tts=fake_tts if MOCK else None)
+        path = engine.build(v, OUT, log=log, tts=fake_tts if MOCK else (tts_real or None))
         cap = f"🎬 {BRAND} {i}/{len(vids)}\n\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}"
         tg_video(cid, path, cap)
         if not MOCK:
