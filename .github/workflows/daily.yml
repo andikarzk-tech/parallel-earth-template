@@ -53,7 +53,9 @@ jobs:
 
       - name: Install 3D kit
         run: |
-          if grep -q '"visual": "cartoon"' channel.json; then echo "Gaya karikatur: 3D kit dilewati"; else npm install --prefix sim3d --no-audit --no-fund --silent; fi
+          if grep -q '"visual": "3d-' channel.json; then npm install --prefix cartoon3d --no-audit --no-fund --silent
+          elif grep -q '"visual": "cartoon"' channel.json; then echo "Gaya karikatur: 3D kit dilewati"
+          else npm install --prefix sim3d --no-audit --no-fund --silent; fi
 
       - name: Make videos
         env:

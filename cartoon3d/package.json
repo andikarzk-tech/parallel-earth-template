@@ -1,0 +1,1 @@
+{"name":"cartoon3d","private":true,"description":"Karakter 3D kepala besar dirender headless dengan three.js","dependencies":{"three":"0.170.0","playwright-core":"1.49.1"}}
