@@ -292,6 +292,14 @@ def tg_video(cid, path, caption):
         tg_text(cid, caption)
 
 
+def yt_status(path, v, i):
+    """Unggah ke YouTube kalau tiga secret YT_* terisi. Hasilnya satu baris status untuk keterangan Telegram ('' bila nonaktif)."""
+    if MOCK:
+        return ''
+    import yt_upload
+    return scrub(yt_upload.status_line(path, v, i, BRAND, CH, LANG, log))
+
+
 def fake_tts(txt, voice, speed):
     """Suara tiruan untuk uji MOCK (bukan suara asli)."""
     import numpy as np
@@ -322,7 +330,8 @@ def main():
         v['voice'] = VOICE
         log(f'--- Video {i}/{len(vids)}: {v["title"]}')
         path = engine.build(v, OUT, log=log, tts=fake_tts if MOCK else (tts_real or None))
-        cap = f"🎬 {BRAND} {i}/{len(vids)}\n\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}"
+        yt = yt_status(path, v, i)
+        cap = f"🎬 {BRAND} {i}/{len(vids)}\n" + (yt + "\n" if yt else "") + f"\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}"
         tg_video(cid, path, cap)
         if not MOCK:
             clean = {k: val for k, val in v.items() if not k.startswith('_')}

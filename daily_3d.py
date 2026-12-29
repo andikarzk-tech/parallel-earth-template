@@ -127,7 +127,8 @@ def main():
         v['voice'] = dc.VOICE
         dc.log(f'--- Video 3D {i}/{len(vids)}: {v["title"]}')
         path = build3d(v, dc.OUT, tts, log=dc.log)
-        cap = f"🎬 {dc.BRAND} {i}/{len(vids)}\n\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}"
+        yt = dc.yt_status(path, v, i)
+        cap = f"🎬 {dc.BRAND} {i}/{len(vids)}\n" + (yt + "\n" if yt else "") + f"\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}"
         dc.tg_video(cid, path, cap)
         if not dc.MOCK:
             clean = {k: val for k, val in v.items() if not k.startswith('_')}

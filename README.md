@@ -67,3 +67,23 @@ Hanya tokoh utama yang bisa diubah. Tokoh pendukung (bos, teman, ibu, kucing) te
 - Model TTS Gemini masih berstatus preview. Nama model dan kuota gratisnya bisa berubah. Untuk memaksa model tertentu isi
   `"tts_model"` di `channel.json`. Kalau kuota habis, run berhenti dengan pesan di Telegram, bukan diam-diam pindah ke suara Inggris.
 - Suara Indonesia dari Piper/MMS sengaja tidak dipakai: lisensi datasetnya non-komersial (CC BY-NC-SA / CC BY-NC).
+
+## Unggah otomatis ke YouTube (opsional)
+
+Isi tiga secret repo ini untuk mengaktifkannya: `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`. Ketiganya kosong = video hanya dikirim ke Telegram.
+
+- Video diunggah **privat**, lalu dijadwalkan tayang (WIB) lewat `YT_SLOTS` (default `19:00,07:00,23:00,15:00,11:00`). Selama masih privat kamu bisa menghapusnya.
+- Status unggahan (berhasil, jadwal, tautan, atau gagal) ada di keterangan video di Telegram.
+- Kategori dari `youtube_category` di `channel.json` (default 22). Berlaku untuk gaya karikatur dan animasi 3D. Gaya What If memakai kode unggah bawaannya sendiri.
+
+**Cara mendapat tiga kunci.** Langkah ini dari pengetahuan umum tentang Google Cloud dan belum diuji di sini. Tampilan Google bisa berubah.
+1. Buka console.cloud.google.com, buat proyek baru.
+2. APIs & Services, Library, cari **YouTube Data API v3**, klik Enable.
+3. Layar persetujuan OAuth: tipe **External**, isi nama aplikasi dan emailmu, tambahkan scope `.../auth/youtube.upload`, lalu **Publish app** (status "In production"). Kalau dibiarkan "Testing", token mati dalam 7 hari.
+4. Credentials, Create credentials, OAuth client ID, tipe **Web application**, Authorized redirect URI: `https://developers.google.com/oauthplayground`. Salin Client ID dan Client secret.
+5. Buka developers.google.com/oauthplayground, ikon roda gigi, centang **Use your own OAuth credentials**, tempel keduanya. Di Step 1 pilih scope `https://www.googleapis.com/auth/youtube.upload`, Authorize APIs, masuk dengan akun pemilik channel (kalau muncul peringatan "belum diverifikasi", pilih Advanced lalu lanjutkan). Di Step 2 klik **Exchange authorization code for tokens**, salin **Refresh token**.
+
+**Hal yang perlu kamu tahu.**
+- Halaman bantuan YouTube menyebut unggahan lewat layanan API yang belum diverifikasi bisa dikunci privat, sedangkan halaman kuota menyebut proyek yang belum diaudit boleh mengunggah publik dan tidak publik dalam kuota bawaan. Dua halaman itu tidak sejalan. Uji dengan satu video dulu dan cek apakah ia benar-benar tayang pada jadwalnya.
+- Halaman kuota (salinan tersimpan) menyebut unggahan punya jatah sendiri sekitar 100 per hari. Itu jauh di atas kebutuhan 1 sampai 6 video per hari.
+- Kalau token mati (`invalid_grant`), mesin tetap mengirim video ke Telegram dan memberi tahu di keterangan. Buat token baru lalu ganti secret `YT_REFRESH_TOKEN`.
