@@ -105,6 +105,10 @@ def make_tts(key, forced_model='', log=print, session=None):
                     time.sleep(2)
                     continue
                 last = f'HTTP {r.status_code}'
+                if r.status_code == 429 and 'PerDay' in r.text:  # jatah harian habis: menunggu tidak ada gunanya
+                    last = 'jatah harian habis'
+                    break
+                log(f'Gemini TTS: {model} {last}, percobaan {attempt + 1}')
                 if r.status_code in (429, 500, 502, 503, 504):
                     time.sleep(_retry_delay(r, attempt))
                     continue

@@ -15,7 +15,9 @@ import requests
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, 'mesin2d'))
-import film as engine  # noqa: E402
+import film  # noqa: E402
+
+engine = film  # pembuat video; daftar ekspresi, benda, dan gerak selalu dari film
 
 try:
     CH = json.load(open(os.path.join(ROOT, 'channel.json'), encoding='utf-8'))
@@ -203,11 +205,11 @@ def valid(v):
     for s in sc:
         if not isinstance(s, dict) or not str(s.get('say', '')).strip():
             return False
-        if str(s.get('expression', '')).lower() not in engine.EXPRESSIONS:
+        if str(s.get('expression', '')).lower() not in film.EXPRESSIONS:
             s['expression'] = 'happy'
-        if str(s.get('prop', '')).lower() not in engine.PROPS:
+        if str(s.get('prop', '')).lower() not in film.PROPS:
             s['prop'] = 'none'
-        if str(s.get('action', '')).lower() not in engine.ACTIONS:
+        if str(s.get('action', '')).lower() not in film.ACTIONS:
             s['action'] = 'talk'
         s['sign'] = str(s.get('sign') or '').strip()[:40] if s.get('prop', 'none') == 'none' else ''
     return True
@@ -254,8 +256,8 @@ def ask_gemini(n, avoid):
     last = None
     models = pick_models()
     log('Gemini models to try:', models[:4])
-    for model in models + models[:3]:
-        for attempt in range(3):
+    for putaran, model in [(p, m) for p in range(3) for m in models[:6]]:  # server sibuk: pindah model dulu, baru ulangi dari awal
+        for attempt in range(2):
             try:
                 r = requests.post(f'https://generativelanguage.googleapis.com/v1beta/{model}:generateContent',
                                   headers={'x-goog-api-key': KEY}, timeout=180,
@@ -268,12 +270,16 @@ def ask_gemini(n, avoid):
                     log(f'{model}: {len(vids)} videos')
                     return vids[:n]
                 last = 'no valid videos in answer'
-            except Exception as e:
+            except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as e:  # salah tulis di kode sendiri tidak diulang-ulang
                 last = err(e)
-                log(f'{model} attempt {attempt + 1}:', last)
-                if ' 429' in last or 'quota' in last.lower() or ' 404' in last:
+                log(f'{model} attempt {attempt + 1}:', re.sub(r'\s+', ' ', last)[:160])
+                if isinstance(e, requests.RequestException):
                     break
-                time.sleep(15 * (attempt + 1))
+                time.sleep(5)
+        if model == models[:6][-1] and putaran < 2:
+            time.sleep(60 * (putaran + 1))
+    if 'HTTP 503' in str(last) or 'Timeout' in str(last):
+        raise RuntimeError('Server Gemini sedang penuh. Coba lagi nanti lewat tab Actions.')
     raise RuntimeError(f'Gemini failed: {last}')
 
 
