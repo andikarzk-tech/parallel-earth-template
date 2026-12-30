@@ -397,6 +397,8 @@ def try_models(models, user):
                 r = requests.post(f'https://generativelanguage.googleapis.com/v1beta/{model}:generateContent', headers={'x-goog-api-key': KEY}, timeout=150,
                                   json={'contents': [{'role': 'user', 'parts': [{'text': user}]}],
                                         'generationConfig': {'temperature': 1.0, 'responseMimeType': 'application/json'}})
+                if r.status_code == 429 and 'PerDay' in r.text:
+                    last = RuntimeError(f'jatah harian {model} habis'); log(str(last)); break  # menunggu tidak ada gunanya
                 if r.status_code == 429:
                     log('rate limited, waiting 40 s'); time.sleep(40); continue
                 r.raise_for_status()
@@ -479,6 +481,15 @@ def publish_time(slot):
     return t - datetime.timedelta(hours=7), t
 
 
+def rapi_tagar(t):
+    """Tagar hanya huruf, angka, dan garis bawah: tanda hubung memutus tagar di YouTube dan Telegram."""
+    return ' '.join(dict.fromkeys('#' + x for x in (re.sub(r'\W', '', w) for w in re.split(r'[\s,]+', str(t or ''))) if x))
+
+
+# sumber footage hanya disebut kalau memang bisa dipakai (ada kuncinya)
+FOOTAGE = 'Stock footage: Pixabay\n\n' if os.environ.get('PIXABAY_API_KEY', '').strip() else ''
+
+
 def tags_from(hashtags):
     tags = [w.lstrip('#') for w in re.split(r'[\s,]+', hashtags or '') if w.strip('#')]
     return list(dict.fromkeys(tags + TAGS_EXTRA + [BRAND]))[:15]
@@ -524,14 +535,13 @@ def yt_short(path, cfg, idx):
     if '#shorts' not in title.lower() and len(title) < 90:
         title += ' #shorts'
     desc = (f"{cfg.get('description', '')}\n\n{CTA_COMMENT}\n"
-            f"{SUB_LINE}\n\nStock footage: Pixabay\n\n{cfg.get('hashtags', '')}")
+            f"{SUB_LINE}\n\n{FOOTAGE}{rapi_tagar(cfg.get('hashtags'))}")
     slot = YT_SLOTS[(idx - 1) % len(YT_SLOTS)]
-    return yt_upload(path, title, desc, tags_from(cfg.get('hashtags', '')), slot)
+    return yt_upload(path, title, desc, tags_from(rapi_tagar(cfg.get('hashtags'))), slot)
 
 
 def tg_send(cid, path, cfg, idx, yt=None):
-    cap = (f"🎬 Video {idx}/{N}\n\n<b>{cfg.get('yt_title') or cfg.get('title')}</b>\n\n{cfg.get('description', '')}\n\n{cfg.get('hashtags', '')}\n\n"
-           "Stock footage: Pixabay\n\n")
+    cap = (f"🎬 Video {idx}/{N}\n\n<b>{cfg.get('yt_title') or cfg.get('title')}</b>\n\n{cfg.get('description', '')}\n\n{rapi_tagar(cfg.get('hashtags'))}\n\n{FOOTAGE}")
     if yt and yt[0]:
         cap += (f"📅 SUDAH DIUNGGAH ke YouTube, tayang otomatis {yt[1]:%d %b %H:%M} WIB.\n"
                 f"Cek fakta di naskah. Kalau ada yang salah, hapus sebelum jam tayang:\nhttps://studio.youtube.com/video/{yt[0]}/edit")
@@ -550,9 +560,10 @@ def tg_send(cid, path, cfg, idx, yt=None):
                           data={'chat_id': cid, 'caption': cap[:1024], 'parse_mode': 'HTML', 'supports_streaming': 'true', 'width': 1080, 'height': 1920},
                           files={'video': (os.path.basename(path), f, 'video/mp4')})
     log('telegram', r.status_code, r.text[:200])
+    nama = {'TERRA': 'Suara 1', 'PARA': 'Suara 2'} if _CH.get('niche_mode') == 'custom' else {}  # tokoh Parallel Earth tidak dikenal di channel lain
     def fmt(s):
         if s.get('lines'):
-            return ' / '.join(f"{str(l.get('who','')).upper()}: {l.get('text','')}" for l in s['lines'] if isinstance(l, dict))
+            return ' / '.join(f"{nama.get(str(l.get('who','')).upper(), str(l.get('who','')).upper())}: {l.get('text','')}" for l in s['lines'] if isinstance(l, dict))
         return s.get('say', '')
     script = '\n'.join(f"{i+1}. {fmt(s)}" for i, s in enumerate(cfg['scenes']))
     requests.post(f'https://api.telegram.org/bot{TG}/sendMessage', timeout=60,
