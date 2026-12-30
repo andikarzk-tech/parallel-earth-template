@@ -94,3 +94,11 @@ Isi tiga secret repo ini untuk mengaktifkannya: `YT_CLIENT_ID`, `YT_CLIENT_SECRE
 ## Karakter dari gambar sendiri
 
 Kalau karakternya diunggah, gambarnya ada di `karakter/depan.png` dan `karakter/samping.png` (PNG transparan, tampak samping menghadap kanan). Titik mulut dan mata diatur di blok `character.gambar` pada `channel.json`. Kalau berkasnya hilang atau rusak, mesin memakai karakter bawaan. Repo ini publik, jadi gambarnya bisa dilihat orang lain.
+
+## Tampilan 3D
+
+Isi `"render": "3d"` di `channel.json` untuk mengubah animasi karakter jadi 3D, atau hapus barisnya untuk kembali ke 2D. Karakter, naskah, suara, musik, dan teksnya tetap sama.
+
+- Render 3D jauh lebih lama: video 30 detik sekitar 15 menit di GitHub, versi 2D cukup beberapa menit. Karena itu panjangnya dibatasi 60 detik, dan sebaiknya paling banyak 2 video per hari.
+- Kalau render 3D gagal, video hari itu otomatis dibuat versi 2D.
+- Karakter dari gambar unggahan hanya bisa 2D.
