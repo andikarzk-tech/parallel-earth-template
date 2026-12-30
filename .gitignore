@@ -3,6 +3,6 @@ out/
 models/
 fonts/
 sim3d/node_modules/
-mesin3d/node_modules/
+mesin3d/node_modules
 mesin3d/package-lock.json
 *.pyc
