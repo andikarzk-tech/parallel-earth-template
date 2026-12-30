@@ -43,7 +43,7 @@ jobs:
       - name: Install
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg libgl1 libegl1 libfontconfig1 libcairo2 fonts-dejavu-core > /dev/null
+          sudo apt-get install -y -qq ffmpeg libgl1 libegl1 libfontconfig1 libcairo2 fontconfig fonts-dejavu-core > /dev/null
           pip install -q kokoro-onnx soundfile skia-python requests numpy cairocffi
           mkdir -p models fonts
           if ! grep -q '"language": "id"' channel.json; then
@@ -55,8 +55,7 @@ jobs:
 
       - name: Install 3D kit
         run: |
-          if grep -q '"visual": "3d-' channel.json; then npm install --prefix cartoon3d --no-audit --no-fund --silent
-          elif grep -q '"visual": "cartoon"' channel.json; then echo "Gaya karikatur: 3D kit dilewati"
+          if grep -q '"visual": "cartoon"' channel.json; then echo "Animasi 2D: 3D kit dilewati"
           else npm install --prefix sim3d --no-audit --no-fund --silent; fi
 
       - name: Make videos

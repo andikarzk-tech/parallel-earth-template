@@ -1,22 +1,21 @@
-"""Mode karikatur (gaya kepala besar): Gemini menulis naskah sesuai niche -> cartoon/engine.py merender -> Telegram.
+"""Mode animasi 2D: Gemini menulis naskah sesuai niche -> mesin2d/film.py merender -> Telegram.
 
 Env: GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, VIDEOS (default dari channel.json),
-CF_ACCOUNT_ID + CF_API_TOKEN (opsional, tapi disarankan: latar kartun AI yang sesuai cerita), MOCK=1 untuk uji tanpa Gemini/suara.
+MOCK=1 untuk uji tanpa Gemini/suara.
 """
 import datetime
-import importlib.util
 import json
 import os
 import random
 import re
+import sys
 import time
 
 import requests
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location('cartoon_engine', os.path.join(ROOT, 'cartoon', 'engine.py'))
-engine = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(engine)
+sys.path.insert(0, os.path.join(ROOT, 'mesin2d'))
+import film as engine  # noqa: E402
 
 try:
     CH = json.load(open(os.path.join(ROOT, 'channel.json'), encoding='utf-8'))
@@ -36,6 +35,8 @@ except (TypeError, ValueError):
 WORDS_MIN, WORDS_MAX = int(DURATION * 2.3), int(DURATION * 3.0)
 SC_MIN = max(4, round(DURATION / 6))
 SC_MAX = max(SC_MIN + 1, round(DURATION / 4.5))
+CHARACTER = CH.get('character') if isinstance(CH.get('character'), dict) else {}
+MOOD = CH.get('music') if CH.get('music') in ('ceria', 'santai', 'tanpa') else 'ceria'
 _P = CH.get('product') if isinstance(CH.get('product'), dict) else {}
 
 
@@ -94,17 +95,18 @@ Rules for every video:
 - "say": casual, short sentences. No profanity, no real people, brands or copyrighted characters.
 - "caption": 2-6 word caption shown on screen (different wording from the narration).
 - "expression": one of happy, shock, panic, sleepy, angry, sad, smug, cry, love, confused.
-- "action": what he physically does (ACT it out, vary it every scene): one of idle, talk, sit, walk, run, jump, fall,
+- "action": what the host physically does (ACT it out, vary it every scene): one of idle, talk, sit, walk, run, jump, fall,
   facepalm, shrug, point, dance, sleep, shiver, type, celebrate. "sit" = sitting on an office chair (work, class, cafe, waiting): use it in 1-2 scenes.
 - "other": second character in the scene or none: one of none, boss, friend, mom, cat. Use it in 2-3 scenes for conflict/reaction.
   "other_expression": their face (same list as expression).
 - "fx": one of none, impact (big shock moment), speed, sparkle, rain (sad), idea, hearts, stars, fire (stress).
 - "prop": one of none, alarm, phone, wallet, coffee, laptop, food, money, clock, bed.
-  phone/coffee/wallet/money are held in his hand; laptop sits on a desk (pair with action "type"); food is a plate on a table;
-  alarm stands on a nightstand; clock hangs on the wall; bed + action "sleep" = he lies in bed under a blanket.
-- "sign": OPTIONAL, 1-4 words printed on a paper/note he holds up when a document tells the joke or fact (e.g. "BILL: $900", "8 HOURS"); only with prop none. Otherwise "".
-- "setting": short description of an EMPTY cartoon background place (no people) that fits the scene and the topic,
-  e.g. "messy bedroom at night with window". Keep the same text for consecutive scenes in the same place.
+  phone/coffee/wallet/money are held in the host's hand; laptop sits on a desk (pair with action "type"); food is a plate on a table;
+  alarm stands on a nightstand; clock hangs on the wall; bed + action "sleep" = the host lies in bed under a blanket.
+- "sign": OPTIONAL, 1-4 words printed on a paper the host holds up when a document tells the joke or fact (e.g. "BILL: $900", "8 HOURS"); only with prop none. Otherwise "".
+- "setting": the place, exactly one of: living room, bedroom, kitchen, office, school, shop, park, street.
+  Add " at night" when the scene happens at night, e.g. "bedroom at night". Use 2 to 4 different places per video and
+  keep the same text for consecutive scenes in the same place.
 - "title": under 60 chars, curiosity + relatable.
 - "description": 1-2 sentences + a question for the comments.
 - "hashtags": 6-8 hashtags including #shorts.
@@ -113,18 +115,20 @@ Return ONLY JSON: {"videos": [{"title": "...", "description": "...", "hashtags":
 "scenes": [{"setting": "...", "expression": "...", "action": "...", "other": "...", "other_expression": "...",
 "fx": "...", "prop": "...", "sign": "", "caption": "...", "say": "..."}]}]}"""
 
-_HOST = 'The ONLY recurring character is one cartoon guy with a huge head (the host). Global English audience.'
+_WHO = {'kucing': 'a cute cartoon cat', 'beruang': 'a cute cartoon bear', 'kelinci': 'a cute cartoon rabbit'}.get(
+    CHARACTER.get('tokoh'), 'a cartoon woman' if CHARACTER.get('rambut') in ('hijab', 'panjang') else 'a cartoon person')
+_HOST = f'The ONLY recurring character is the host: {_WHO}. Never describe how the host looks. Global English audience.'
 _LANG_ID = ('\nLANGUAGE (very important): the audience is Indonesian. Write "title", "description", "hashtags" (mix Indonesian tags with #shorts), '
             '"say", "caption" and "sign" in natural, casual everyday Indonesian (kamu/aku, short spoken sentences), NOT in English. '
             'Write "say" so a text-to-speech voice reads it correctly: spell numbers and symbols as words ("62,5 persen", "dua puluh"), '
             'no abbreviations, no emoji. Keep "setting", "expression", "action", "other", "fx" and "prop" in English exactly as listed '
-            '(they are codes and background prompts, never shown or spoken).')
+            '(they are codes, never shown or spoken).')
 _LEN = ('- {SC_MIN} to {SC_MAX} scenes, total narration {WORDS_MIN} to {WORDS_MAX} words (about {DUR} seconds). '
         'The video MUST feel complete at that length: do not stop early and do not pad.')
 THEME_PARTS = {
     'humor': {
         'intro': 'You write daily YouTube Shorts / Instagram Reels for "{BRAND}", a channel about: {NICHE}.\n' + _HOST +
-                 '\nHe can speak in first person ("me") when the moment is relatable, or talk to the viewer ("you") when he explains something.',
+                 '\nThe host can speak in first person ("me") when the moment is relatable, or talk to the viewer ("you") when he explains something.',
         'topics': 'Write {N} NEW videos. Video number k MUST be about the k-th category below (inside the niche), each a different topic.\nCategories: {CATS}',
         'rules': _LEN + """
 - First scene = the hook: an instantly interesting or relatable moment.
@@ -133,7 +137,7 @@ THEME_PARTS = {
     },
     'edu': {
         'intro': 'You write daily educational YouTube Shorts / Instagram Reels for "{BRAND}", a channel about: {NICHE}.\n' + _HOST +
-                 '\nHe explains things to the viewer ("you") in a friendly, clear way.',
+                 '\nThe host explains things to the viewer ("you") in a friendly, clear way.',
         'topics': 'Write {N} NEW videos. Video number k MUST be about the k-th category below (inside the niche), each a different topic.\nCategories: {CATS}',
         'rules': _LEN + """
 - First scene = the hook: a surprising question or claim the viewer wants answered.
@@ -143,7 +147,7 @@ THEME_PARTS = {
     'ad': {
         'intro': 'You write short product ad videos (YouTube Shorts / Reels / TikTok) for the brand "{BRAND}".\n'
                  'PRODUCT FACTS (use ONLY these facts, never invent any, and write the video in English even if the facts are in another language):\n{PRODUCT}\n' + _HOST +
-                 '\nHe is the friendly presenter of the product.',
+                 '\nThe host is the friendly presenter of the product.',
         'topics': 'Write {N} NEW ad videos for the SAME product. Video number k MUST use the k-th angle below, so every video feels different.\nAngles: {CATS}',
         'rules': _LEN + """
 - Structure: hook in the first 3 seconds (a relatable problem or a surprising question) -> the problem -> product reveal (say the product name) -> 2 or 3 benefits taken from the product facts -> a clear call to action.
@@ -154,7 +158,7 @@ THEME_PARTS = {
     },
     'story': {
         'intro': 'You write short animated stories (YouTube Shorts / Instagram Reels) for "{BRAND}", a channel about: {NICHE}.\n' + _HOST +
-                 '\nHe is the main character; other characters join through "other". Tell the story in first person or with a light narrator voice.',
+                 '\nThe host is the main character; other characters join through "other". Tell the story in first person or with a light narrator voice.',
         'topics': 'Write {N} NEW complete mini-stories. Story number k MUST grow from the k-th premise below, each a different story.\nPremises: {CATS}',
         'rules': _LEN + """
 - Every story has a clear arc: setup (scene 1 is also the hook), a problem or conflict, an escalation, and a twist or payoff in the last scene.
@@ -322,19 +326,19 @@ def main():
     os.makedirs(CONF_DIR, exist_ok=True)
     today = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=7)).strftime('%Y-%m-%d')
     if MOCK:
-        vids = [json.load(open(os.path.join(ROOT, 'cartoon', 'sample.json'), encoding='utf-8'))]
+        vids = [json.load(open(os.path.join(ROOT, 'mesin2d', 'contoh.json'), encoding='utf-8'))]
     else:
         vids = ask_gemini(N, done_titles())
     tts_real = None if MOCK else pick_tts()
     for i, v in enumerate(vids, 1):
-        v['voice'] = VOICE
+        v.update(voice=VOICE, brand=BRAND, character=CHARACTER, mood=MOOD)
         log(f'--- Video {i}/{len(vids)}: {v["title"]}')
         path = engine.build(v, OUT, log=log, tts=fake_tts if MOCK else (tts_real or None))
         yt = yt_status(path, v, i)
         cap = f"🎬 {BRAND} {i}/{len(vids)}\n" + (yt + "\n" if yt else "") + f"\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}"
         tg_video(cid, path, cap)
         if not MOCK:
-            clean = {k: val for k, val in v.items() if not k.startswith('_')}
+            clean = {k: val for k, val in v.items() if not k.startswith('_') and k not in ('character', 'brand', 'mood')}
             clean['scenes'] = [{k: val for k, val in s.items() if not k.startswith('_')} for s in v['scenes']]
             json.dump(clean, open(os.path.join(CONF_DIR, f'{today}_c{i}.json'), 'w'), indent=1, ensure_ascii=False)
             with open(DONE, 'a', encoding='utf-8') as f:

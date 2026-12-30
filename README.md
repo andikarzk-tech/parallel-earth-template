@@ -12,8 +12,8 @@ Dibuat lewat **Pabrik Mesin Video** (otomatis). Untuk pasang manual:
 2. Edit `channel.json`: `brand` (nama channel), `videos_per_day`.
    Niche bebas: isi `"niche_mode": "custom"`, `"niche"` (topik channel), dan opsional `categories`, `tags`,
    `cta_comment`, `subscribe_line`. Memakai `prompt_niche.txt`. Mode `whatif` memakai format asli Parallel Earth (3D).
-   Gaya visual niche bebas: `"visual": "cartoon"` (karakter kepala besar, `daily_cartoon.py`) atau `"event"` (ilustrasi + footage stok).
-   Gaya karikatur paling bagus dengan `CF_ACCOUNT_ID` + `CF_API_TOKEN` (latar kartun AI sesuai cerita).
+   Gaya visual niche bebas: `"visual": "cartoon"` (animasi 2D dengan karakter buatanmu, `daily_cartoon.py`) atau `"event"` (ilustrasi + footage stok).
+   Animasi 2D menggambar latarnya sendiri, jadi tidak butuh `CF_ACCOUNT_ID` dan `CF_API_TOKEN`.
 3. Settings > Secrets and variables > Actions, isi:
    - `GEMINI_API_KEY` (aistudio.google.com)
    - `TELEGRAM_BOT_TOKEN` (@BotFather; kirim /start ke botmu)
@@ -23,25 +23,25 @@ Dibuat lewat **Pabrik Mesin Video** (otomatis). Untuk pasang manual:
 
 Jadwal ada di `.github/workflows/daily.yml` (waktu UTC; WIB = UTC+7).
 
-## Karakter utama (gaya karikatur)
+## Karakter utama (animasi 2D)
 
-Tambahkan blok `character` di `channel.json` (semua kolom opsional, bawaan = tampilan standar):
+Blok `character` di `channel.json`. Semua kolom opsional, yang kosong memakai bawaan:
 
-```json
-"character": {
-  "skin": "brown",          // light | fair | tan | brown | dark | #RRGGBB
-  "shirt": "#E53935",
-  "pants": "#263238",
-  "hair": "short",          // spiky | short | long | bun | beanie | cap | bald
-  "hair_color": "#2B1B12",
-  "glasses": true,
-  "beard": false,
-  "beard_color": "#2B1B12"
-}
-```
-Hanya tokoh utama yang bisa diubah. Tokoh pendukung (bos, teman, ibu, kucing) tetap bawaan.
+| Kolom | Isi |
+|---|---|
+| `gaya` | `mini` (mungil bulat), `datar` (datar modern), `kertas` (gunting kertas), `coret` (coret tangan) |
+| `tokoh` | `orang`, `kucing`, `beruang`, `kelinci` |
+| `rambut` | `pendek`, `panjang`, `hijab`, `topi`, `botak` (hanya untuk orang) |
+| `mata` | `titik`, `bulat`, `senyum` |
+| `kepala` 20-58, `tinggi` 30-84, `lebar` 16-40, `garis` 0-5 | ukuran |
+| `kulit`, `baju`, `celana`, `helai` | warna `#RRGGBB` (`helai` = rambut, hijab, atau topi) |
 
-## Tema dan durasi (gaya karikatur)
+Tokoh pendukung (bos, teman, ibu, kucing) mengikuti gaya yang sama dengan warna berbeda.
+Musik: `"music": "ceria"`, `"santai"`, atau `"tanpa"`. Suara Inggris: `"voice"` (misalnya `am_puck`, `af_heart`).
+
+Kode gambarnya ada di `mesin2d/`. Huruf di `mesin2d/huruf` berlisensi SIL Open Font License, salinan lisensinya ada di folder itu.
+
+## Tema dan durasi (animasi 2D)
 
 ```json
 "theme": "humor",        // humor | edu | ad | story
@@ -63,7 +63,7 @@ Hanya tokoh utama yang bisa diubah. Tokoh pendukung (bos, teman, ibu, kucing) te
 - **Inggris:** suara Kokoro, gratis, jalan di runner GitHub.
 - **Indonesia:** naskah, caption, dan subtitle ditulis Gemini dalam bahasa Indonesia, suara dari **Gemini TTS** memakai
   `GEMINI_API_KEY` yang sama (`tts_gemini.py`). Kokoro tidak punya suara Indonesia, dan model Kokoro tidak diunduh untuk mode ini.
-- Hanya untuk gaya karikatur dan animasi 3D. Format What If dan gaya "ilustrasi AI + footage" tetap Inggris.
+- Hanya untuk animasi 2D. Format What If dan gaya "ilustrasi AI + footage" tetap Inggris.
 - Model TTS Gemini masih berstatus preview. Nama model dan kuota gratisnya bisa berubah. Untuk memaksa model tertentu isi
   `"tts_model"` di `channel.json`. Kalau kuota habis, run berhenti dengan pesan di Telegram, bukan diam-diam pindah ke suara Inggris.
 - Suara Indonesia dari Piper/MMS sengaja tidak dipakai: lisensi datasetnya non-komersial (CC BY-NC-SA / CC BY-NC).
@@ -74,7 +74,7 @@ Isi tiga secret repo ini untuk mengaktifkannya: `YT_CLIENT_ID`, `YT_CLIENT_SECRE
 
 - Video diunggah **privat**, lalu dijadwalkan tayang (WIB) lewat `YT_SLOTS` (default `19:00,07:00,23:00,15:00,11:00`). Selama masih privat kamu bisa menghapusnya.
 - Status unggahan (berhasil, jadwal, tautan, atau gagal) ada di keterangan video di Telegram.
-- Kategori dari `youtube_category` di `channel.json` (default 22). Berlaku untuk gaya karikatur dan animasi 3D. Gaya What If memakai kode unggah bawaannya sendiri.
+- Kategori dari `youtube_category` di `channel.json` (default 22). Berlaku untuk animasi 2D. Gaya What If memakai kode unggah bawaannya sendiri.
 
 **Cara mendapat tiga kunci.** Langkah ini dari pengetahuan umum tentang Google Cloud dan belum diuji di sini. Tampilan Google bisa berubah.
 1. Buka console.cloud.google.com, buat proyek baru.

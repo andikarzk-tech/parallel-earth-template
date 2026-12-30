@@ -1,4 +1,4 @@
-"""Unggah otomatis ke YouTube (opsional) untuk mesin karikatur dan 3D.
+"""Unggah otomatis ke YouTube (opsional) untuk mode animasi 2D.
 
 Aktif hanya kalau tiga secret repo terisi: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN.
 Jam tayang (WIB) dari YT_SLOTS, default 19:00,07:00,23:00,15:00,11:00. Video diunggah PRIVAT lalu dijadwalkan
