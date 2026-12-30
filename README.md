@@ -90,3 +90,7 @@ Isi tiga secret repo ini untuk mengaktifkannya: `YT_CLIENT_ID`, `YT_CLIENT_SECRE
 - Kode unggah ini sudah terbukti berjalan di channel milik pembuat mesin. Proyek Google yang baru dibuat pengguna belum diuji satu per satu. Halaman bantuan YouTube menyebut unggahan lewat layanan API yang belum diverifikasi bisa dikunci privat, sedangkan halaman kuota menyebut proyek yang belum diaudit boleh mengunggah publik dan tidak publik. Kalau videomu tetap privat setelah jadwal lewat, cek status proyek Google-mu dan hubungi pembuat mesin.
 - Halaman kuota (salinan tersimpan) menyebut unggahan punya jatah sendiri sekitar 100 per hari. Itu jauh di atas kebutuhan 1 sampai 6 video per hari.
 - Kalau token mati (`invalid_grant`), mesin tetap mengirim video ke Telegram dan memberi tahu di keterangan. Buat token baru lalu ganti secret `YT_REFRESH_TOKEN`.
+
+## Karakter dari gambar sendiri
+
+Kalau karakternya diunggah, gambarnya ada di `karakter/depan.png` dan `karakter/samping.png` (PNG transparan, tampak samping menghadap kanan). Titik mulut dan mata diatur di blok `character.gambar` pada `channel.json`. Kalau berkasnya hilang atau rusak, mesin memakai karakter bawaan. Repo ini publik, jadi gambarnya bisa dilihat orang lain.

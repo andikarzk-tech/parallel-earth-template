@@ -4,6 +4,7 @@ import math
 
 import cairocffi as cairo
 
+import boneka
 from bagian import gambar_bagian, rapikan_bagian, uraikan
 
 INK = (0.17, 0.17, 0.16)
@@ -46,6 +47,9 @@ def rapikan(c):
     o['motif'] = c.get('motif') if c.get('motif') in MOTIF else 'polos'
     v = str(c.get('warna_motif') or ''); o['warna_motif'] = v if len(v) == 7 and v[0] == '#' and all(x in '0123456789abcdefABCDEF' for x in v[1:]) else '#ffffff'
     o['bagian'] = rapikan_bagian(c.get('bagian'))
+    o['gambar'] = boneka.rapikan_gambar(c.get('gambar'))
+    if o['gambar']:  # karakter dari gambar unggahan: ukuran mengikuti gambarnya
+        o.update(boneka.ukuran(o['gambar']['depan']), baju=o['gambar']['aksen'], bagian=[], tokoh='polos', kotak=0, motif='polos')
     return o
 
 
@@ -354,6 +358,8 @@ def kepala_samping(L, C, h, leher, tb, b, kulit, helai, kulit2, hewan):
 
 
 def karakter(ctx, x, lantai, skala, C, expr='happy', buka=0.0, t=0.0, aksi='idle', balik=False, bawa=None, mulut=None, papan='', kasur=True):
+    if C.get('gambar'):
+        return boneka.gambar(ctx, x, lantai, skala, C, expr, t, aksi, balik, bawa, mulut, papan, kasur, C['gaya'] == 'coret')
     h, tb, w = C['kepala'], C['tinggi'], C['lebar']
     leg = tb * .75
     sh, hy = -leg - tb, -leg - tb - h * .82

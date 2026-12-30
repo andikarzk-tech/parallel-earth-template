@@ -17,6 +17,7 @@ SINI = os.path.dirname(os.path.abspath(__file__))
 if SINI not in sys.path:
     sys.path.insert(0, SINI)
 
+import boneka
 from bagian import putar, uraikan
 from figur import ACTIONS, EXPRESSIONS, INK, WHITE, garis, karakter, poli, rapikan, rgb
 from latar import (H, LANTAI, W, Pena, barang, campur, judul_adegan, latar, merek, pilih_tempat, subtitel)
@@ -212,6 +213,8 @@ def setel_volume(masuk, keluar, target=LUFS, log=print):
 # ------------------------------------------------------------ adegan
 def teman(C, siapa):
     """Tokoh kedua: segaya dengan tokoh utama, tapi beda orang dan beda warna."""
+    if C.get('gambar'):  # teman tetap tokoh bawaan, karena gambarnya hanya untuk tokoh utama
+        C = rapikan({'gaya': C['gaya'], 'baju': C['baju']})
     o = dict(C, bagian=[], kotak=0, motif='polos'); hewan = C['tokoh'] != 'orang'
     warna = [w for w in ('#d85a30', '#378add', '#7f77dd', '#d4537e', '#1d9e75', '#ba7517') if sum(abs(a - b) for a, b in zip(rgb(w), rgb(C['baju']))) > .45]
     if siapa == 'cat':
@@ -230,6 +233,8 @@ def teman(C, siapa):
 
 def tinggi_tokoh(C):
     """Tinggi untuk menentukan ukuran di layar. Topi atau tanduk yang sangat tinggi ikut dihitung supaya tidak menabrak judul."""
+    if C.get('gambar'):
+        return boneka.T
     puncak = 1.35
     for z in uraikan(C.get('bagian') or [], '#ffffff'):
         if z['di'] == 'kepala':
@@ -372,7 +377,7 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
     if sc['fx'] == 'speed' and arah < 0:
         ctx.restore()
     meja_ada = sc['prop'] in ('food', 'laptop', 'alarm') and sc['action'] not in ('type', 'sleep')
-    for xx, rr in ([] if sc['action'] == 'sleep' else [(x, r)]) + ([(800, r * .95)] if sc['_T'] else []):
+    for xx, rr in ([] if sc['action'] == 'sleep' else [(x, r if not C.get('gambar') else C['lebar'] * 1.5 * sc['_sk'])]) + ([(800, r * .95)] if sc['_T'] else []):
         ctx.save(); ctx.translate(xx, LANTAI); ctx.scale(1, .15); ctx.arc(0, 0, rr * .95, 0, 6.29); ctx.restore(); ctx.set_source_rgba(0, 0, 0, .14); ctx.fill()
     m = sc['_mulut'][min(len(sc['_mulut']) - 1, int(t * FPS))]
     masuk = .86 + .14 * pantul(t / .3) if t < .3 and not sc['_masuk'] else 1
