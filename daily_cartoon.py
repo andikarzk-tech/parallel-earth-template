@@ -69,6 +69,7 @@ MOCK = os.environ.get('MOCK') == '1'
 OUT = os.path.join(ROOT, 'out')
 CONF_DIR = os.path.join(ROOT, 'configs')
 DONE = os.path.join(ROOT, 'cartoon_done.txt')
+TG_API = os.environ.get('TG_API', 'https://api.telegram.org')
 SECRETS = [s for s in (KEY, TG, os.environ.get('CF_API_TOKEN', '').strip()) if s]
 
 
@@ -286,8 +287,11 @@ def chat_id():
 
 def tg_text(cid, text):
     if TG and cid:
-        requests.post(f'https://api.telegram.org/bot{TG}/sendMessage', timeout=30,
-                      data={'chat_id': cid, 'text': scrub(text)[:4000], 'disable_web_page_preview': 'true'})
+        try:
+            requests.post(f'{TG_API}/bot{TG}/sendMessage', timeout=30,
+                          data={'chat_id': cid, 'text': scrub(text)[:4000], 'disable_web_page_preview': 'true'})
+        except requests.RequestException as e:
+            log('telegram gagal:', type(e).__name__)
 
 
 def tg_video(cid, path, caption):
@@ -295,7 +299,7 @@ def tg_video(cid, path, caption):
         return
     try:
         with open(path, 'rb') as f:
-            requests.post(f'https://api.telegram.org/bot{TG}/sendVideo', timeout=300,
+            requests.post(f'{TG_API}/bot{TG}/sendVideo', timeout=300,
                           data={'chat_id': cid, 'caption': scrub(caption)[:1000], 'supports_streaming': 'true'},
                           files={'video': f}).raise_for_status()
     except Exception as e:

@@ -439,7 +439,7 @@ def buat_latar(sc, gaya, simpan):
     sc['_latar'] = simpan[k]
 
 
-def build(cfg, out_dir='out', log=print, tts=None, pelukis=None):
+def build(cfg, out_dir='out', log=print, tts=None, pelukis=None, suara_klip=None):
     """tts(teks, suara, kecepatan) -> float32 24 kHz. Bawaan: Kokoro (Inggris)."""
     os.makedirs(out_dir, exist_ok=True)
     nama = re.sub(r'[^a-z0-9]+', '_', str(cfg.get('title', 'video')).lower()).strip('_')[:60] or 'video'
@@ -469,7 +469,9 @@ def build(cfg, out_dir='out', log=print, tts=None, pelukis=None):
     if len(m) < n:
         m = np.pad(m, (0, n - len(m)))
     mix = v / (np.percentile(np.abs(v[np.abs(v) > .02]), 95) if np.any(np.abs(v) > .02) else 1) * .42 + m * (.75 - .4 * e); c = 0.0
-    for sc in scenes:
+    for si, sc in enumerate(scenes):
+        if suara_klip and si in suara_klip:  # suara asli klip di latar, mengecil saat narasi bicara
+            x, i0 = suara_klip[si][:int(sc['_dur'] * SR)], int(c * SR); q = len(mix[i0:i0 + len(x)]); mix[i0:i0 + q] += x[:q] * (.3 - .18 * e[i0:i0 + q])
         for s, j in daftar_bunyi(sc):
             x, i0 = bunyi(j) * .55, int((c + s) * SR); mix[i0:i0 + len(x)] += x[:max(0, n - i0)]
         c += sc['_dur']
