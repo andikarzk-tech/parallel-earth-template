@@ -309,10 +309,22 @@ def rancang(sc, si, C):
     sc['_x'] = 285 if dua else 420 if benda else 540 if sc['prop'] != 'clock' else 440
     if sc['action'] == 'sleep':
         sc['_sk'] = min(sc['_sk'] * .8, 620 / (C['tinggi'] * 1.75 + C['kepala'] * 1.82)); sc['_x'] = 540 + sc['_sk'] * (C['tinggi'] * 1.75 + C['kepala'] * .82) / 2
+    # berjalan: tokoh tampak samping. Di luar ruangan latarnya yang bergeser, di dalam ruangan tokohnya menyeberang.
+    sc['_arah'], sc['_laju'], sc['_datang'] = 1, 0, 0
+    if sc['action'] in ('walk', 'run'):
+        if benda:
+            sc['action'] = 'idle'
+        elif dua:
+            sc['_datang'] = min(1.5, d * .45)
+        else:
+            sc['_arah'] = -1 if si % 2 else 1
+            if sc['_luar'] and sc['prop'] != 'clock':
+                a, f = (1.0, 13) if sc['action'] == 'run' else (.72, 7)
+                sc['_laju'] = min(760, C['tinggi'] * .75 * a * sc['_sk'] * f * 2 / math.pi)
     sc['_yk'] = LANTAI - sc['_sk'] * (C['tinggi'] * 1.75 + C['kepala'] * .82)
     wt = sc['_wt']; g = sc['_grup']; pot = [(0, 1.0, False)]
     bisa = sc['action'] not in ('walk', 'run', 'fall', 'sleep', 'jump', 'celebrate') and not benda and not dua
-    if d > 2.6 and len(g) > 1:
+    if d > 2.6 and len(g) > 1 and (dua or sc['action'] not in ('walk', 'run')):
         c = min((k[0][1] for k in g[1:]), key=lambda q: abs(q - d * .48)); pot.append((max(.8, c - .04), 1.24 if bisa else 1.1, bisa))
         if d > 5.4:
             c = min((k[0][1] for k in g[1:]), key=lambda q: abs(q - d * .76)); pot.append((c - .04, 1.06, False)) if c - .04 > pot[-1][0] + 1 else None
@@ -330,18 +342,28 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
         ctx.save()
     ctx.save()
     jalan = sc['action'] in ('walk', 'run'); x = sc['_x']
-    if jalan and sc['other'] == 'none':
-        x += (-170 + 340 * t / d) * (1 if sc['action'] == 'walk' else .9)
+    arah, aksi, geser = sc['_arah'], sc['action'], sc['_laju'] * t * sc['_arah']
+    if sc['_datang']:  # datang menghampiri tokoh kedua, lalu berhenti dan bicara
+        if t < sc['_datang']:
+            x -= 520 * (1 - t / sc['_datang'])
+        else:
+            aksi = 'talk'
+    elif jalan:
+        x = W / 2 + arah * ((-70 + 140 * t / d) if sc['_laju'] else (-260 + 440 * t / d))
     zz = 1 + (z - 1) * .72; sw, sh = W / zz, H / zz  # latar bergerak lebih pelan daripada tokoh
     ox, oy = min(max(cx - sw / 2, 0), W - sw), min(max(cy - sh / 2, 0), H - sh)
-    ctx.save(); ctx.translate(gx, gy); ctx.scale(zz, zz); ctx.translate(-ox, -oy); ctx.set_source_surface(sc['_latar'], 0, 0); ctx.get_source().set_extend(cairo.EXTEND_PAD); ctx.paint(); ctx.restore()
+    ctx.save(); ctx.translate(gx, gy); ctx.scale(zz, zz); ctx.translate(-ox, -oy); ctx.set_source_surface(sc['_latar'], -geser, 0); ctx.get_source().set_extend(cairo.EXTEND_REFLECT if geser else cairo.EXTEND_PAD); ctx.paint(); ctx.restore()
     sw, sh = W / z, H / z; ox, oy = min(max(cx - sw / 2, 0), W - sw), min(max(cy - sh / 2, 0), H - sh)
     ctx.translate(gx, gy); ctx.scale(z, z); ctx.translate(-ox, -oy)
     r, yk = C['kepala'] * sc['_sk'], sc['_yk']
     p = Pena(ctx, gaya, sc['_malam'])
     if sc['prop'] == 'clock':
         barang(p.L, 'clock', 850, 800, 5.4, t, gaya == 'coret')
+    if sc['fx'] == 'speed' and arah < 0:
+        ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1)
     efek(p, sc['fx'], x, yk, r, t, False, si + 1); p.L.gambar()
+    if sc['fx'] == 'speed' and arah < 0:
+        ctx.restore()
     meja_ada = sc['prop'] in ('food', 'laptop', 'alarm') and sc['action'] not in ('type', 'sleep')
     for xx, rr in ([] if sc['action'] == 'sleep' else [(x, r)]) + ([(800, r * .95)] if sc['_T'] else []):
         ctx.save(); ctx.translate(xx, LANTAI); ctx.scale(1, .15); ctx.arc(0, 0, rr * .95, 0, 6.29); ctx.restore(); ctx.set_source_rgba(0, 0, 0, .14); ctx.fill()
@@ -356,7 +378,7 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
     papan, tidur = sc.get('sign') or '', sc['action'] == 'sleep'; alas = LANTAI - (150 if tidur else 0)
     if tidur:
         p.kotak(110, alas - 270, 60, 400, '#854f0b', 18); p.kotak(165, alas - 118, 270, 130, '#ffffff', 50); p.L.gambar(); masuk = 1; p = Pena(ctx, gaya, sc['_malam'])
-    karakter(ctx, x, alas, sc['_sk'] * masuk, C, sc['expression'], 0, t if sc['action'] == 'fall' else gt, 'idle' if papan and sc['action'] not in ('jump', 'shiver') else sc['action'],
+    karakter(ctx, x, alas, sc['_sk'] * masuk, C, sc['expression'], 0, t if sc['action'] == 'fall' else gt, 'idle' if papan and aksi not in ('jump', 'shiver') else aksi, balik=arah < 0,
              bawa=sc['prop'], mulut=None if tidur else m, papan=papan, kasur=False)
     p = Pena(ctx, gaya, sc['_malam'])
     if tidur:  # selimut dan sisi kasur di depan tokoh
@@ -394,9 +416,9 @@ def siapkan(scenes):
 
 
 def buat_latar(sc, gaya, simpan):
-    tempat, malam = pilih_tempat(sc.get('setting')); sc['_malam'] = malam; tidur = sc['action'] == 'sleep'; k = (tempat, malam, tidur)
+    tempat, malam = pilih_tempat(sc.get('setting')); sc['_malam'], sc['_luar'] = malam, tempat in ('jalan', 'taman', 'toko'); tidur = sc['action'] == 'sleep'; geser = sc['_luar'] and sc['action'] in ('walk', 'run'); k = (tempat, malam, tidur, geser)
     if k not in simpan:
-        s = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H); latar(cairo.Context(s), gaya, tempat, malam, int(hashlib.md5(str(k[:2]).encode()).hexdigest()[:4], 16), kasur=not tidur); simpan[k] = s
+        s = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H); latar(cairo.Context(s), gaya, tempat, malam, int(hashlib.md5(str(k[:2]).encode()).hexdigest()[:4], 16), kasur=not tidur, matahari=not geser); simpan[k] = s
     sc['_latar'] = simpan[k]
 
 

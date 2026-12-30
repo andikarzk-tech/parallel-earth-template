@@ -116,7 +116,7 @@ def rak(p, x, y, w, baris, seed, tinggi=150, dagang=False):
                 p.kotak(q, alas - 74, 66, 74, c, 3, False); p.bulat(q + 33, alas - 38, 17, 17, '#ffffff', False); q += 78
 
 
-def latar(ctx, gaya, tempat='tamu', malam=False, seed=1, kasur=True):
+def latar(ctx, gaya, tempat='tamu', malam=False, seed=1, kasur=True, matahari=True):
     p = Pena(ctx, gaya, malam)
     if tempat == 'tamu':
         p.dasar('#f4c0d1' if gaya == 'mini' else '#9fe1cb', '#d9a066', plin='#ffffff')
@@ -164,7 +164,10 @@ def latar(ctx, gaya, tempat='tamu', malam=False, seed=1, kasur=True):
             p.kotak(i * 140 - 20, 520, 140, 130, '#e24b4a' if i % 2 else '#ffffff', 0, False); p.bulat(i * 140 + 50, 650, 70, 44, '#e24b4a' if i % 2 else '#ffffff', False)
         rak(p, 50, 740, 420, 3, seed + 3, 180, True); rak(p, 610, 740, 420, 3, seed + 8, 180, True)
     elif tempat == 'taman':
-        p.dasar('#a9d6f5', '#8cbf5a', 1200); p.L.bulat(880, 620, 74, 74, p.w('#fac775') if not malam else (.98, .93, .72), gaya == 'coret'); awan(p, 250, 640, 1.2); awan(p, 610, 760, .9)
+        p.dasar('#a9d6f5', '#8cbf5a', 1200)
+        if matahari:
+            p.L.bulat(880, 620, 74, 74, p.w('#fac775') if not malam else (.98, .93, .72), gaya == 'coret')
+        awan(p, 250, 640, 1.2); awan(p, 610, 760, .9)
         p.bulat(200, 1230, 420, 130, '#7fb04c', False); p.bulat(900, 1240, 420, 110, '#74a644', False); pohon(p, 150, 1260, 1.35); pohon(p, 960, 1230, 1.1, '#3b6d11')
         p.kotak(600, 1090, 300, 28, '#ba7517', 8); p.kotak(600, 1150, 300, 30, '#ba7517', 8); p.tali(630, 1180, 630, 1240, 18, '#5e5e5e'); p.tali(870, 1180, 870, 1240, 18, '#5e5e5e')
         r = random.Random(seed)
