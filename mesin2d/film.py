@@ -406,12 +406,17 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
                 q = LANTAI - tm - 120; p.L.tali(garis(a + i * 22, q, a + i * 22 + 4, q - 60, 14 * math.sin(t * 3 + i), 0), campur(p.w('#ffffff'), WHITE, .5), 7, False)
     efek(p, sc['fx'], x, yk, r, t, True, si + 1); p.L.gambar()
     ctx.restore()
+    tulisan(ctx, sc, gaya, wr, t, nama)
+    ctx.restore()
+
+
+def tulisan(ctx, sc, gaya, wr, t, nama):
+    """Nama channel, judul adegan, dan subtitel. Dipakai versi 2D dan 3D."""
     merek(ctx, gaya, nama)
     judul_adegan(ctx, gaya, sc.get('caption'), wr, muncul=pantul((t - .08) / .3))
     for g in sc['_grup']:
         if g[0][1] - .04 <= t < g[-1][2] + .05:
             subtitel(ctx, gaya, [k for k, _, _ in g], next((i for i, (_, a, b) in enumerate(g) if a <= t < b), len(g) - 1), wr); break
-    ctx.restore()
 
 
 def siapkan(scenes):
@@ -434,7 +439,7 @@ def buat_latar(sc, gaya, simpan):
     sc['_latar'] = simpan[k]
 
 
-def build(cfg, out_dir='out', log=print, tts=None):
+def build(cfg, out_dir='out', log=print, tts=None, pelukis=None):
     """tts(teks, suara, kecepatan) -> float32 24 kHz. Bawaan: Kokoro (Inggris)."""
     os.makedirs(out_dir, exist_ok=True)
     nama = re.sub(r'[^a-z0-9]+', '_', str(cfg.get('title', 'video')).lower()).strip('_')[:60] or 'video'
@@ -474,10 +479,11 @@ def build(cfg, out_dir='out', log=print, tts=None):
     pr = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr0', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-i', w1, '-c:v', 'libx264',
                            '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out], stdin=subprocess.PIPE)
     s = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H); ctx = cairo.Context(s); awal = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H); ac = cairo.Context(awal); t0 = 0.0
+    lukis = pelukis(scenes, C, log) if pelukis else gambar  # pelukis = pembuat gambar pengganti, dipakai versi 3D
     try:
         for si, sc in enumerate(scenes):
             for f in range(sc['_nf']):
-                gambar(ctx, sc, si, f / FPS, t0 + f / FPS, merk, awal if si else None); s.flush(); pr.stdin.write(bytes(s.get_data()))
+                lukis(ctx, sc, si, f / FPS, t0 + f / FPS, merk, awal if si else None); s.flush(); pr.stdin.write(bytes(s.get_data()))
             t0 += sc['_dur']; ac.set_source_surface(s, 0, 0); ac.paint()
     finally:
         pr.stdin.close(); gagal = pr.wait()

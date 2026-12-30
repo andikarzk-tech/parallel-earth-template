@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0}</style><script src="./bagian.js"></script><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';import {RoomEnvironment} from './node_modules/three/examples/jsm/environments/RoomEnvironment.js';import {susun} from './adegan3d.js';
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.NeutralToneMapping;R.toneMappingExposure=.92;R.setSize(1080,1920);document.body.appendChild(R.domElement);const env=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
+const H=await(await fetch('/huruf.json')).json();for(const[n,f]of Object.entries(H)){const F=new FontFace(n,'url(./huruf/'+encodeURIComponent(f)+')');await F.load();document.fonts.add(F)}
+let P=null,A=null,kini=-1;window.mulai=r=>{P=r};
+const buang=()=>{if(!A)return;A.S.traverse(m=>{if(m.geometry&&m.geometry.dispose)m.geometry.dispose();[].concat(m.material||[]).forEach(q=>{if(q.map)q.map.dispose();q.dispose&&q.dispose()});if(m.shadow&&m.shadow.map)m.shadow.map.dispose()});A=null};
+const b64=async()=>{const b=await new Promise(r=>R.domElement.toBlob(r,'image/jpeg',.95)),u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+window.potongan=async(si,f0,f1)=>{if(si!==kini){buang();A=susun(P.adegan[si],si,P.karakter);A.S.environment=env;kini=si}const a=P.adegan[si],o=[];for(let f=f0;f<f1;f++){const t=f/P.fps,m=a.mulut[f],i=a.potong.filter(q=>q[0]<=t).length-1,p=a.potong[i],akhir=i+1<a.potong.length?a.potong[i+1][0]:a.dur;A.lukis(R,t,a.t0+t,m[1]>.02?m:[m[0],0,false],{zoom:p[1]*(1+.045*(t-p[0])/Math.max(.1,akhir-p[0])),dekat:p[2]});o.push(await b64())}return o};window.siap=1;
+</script>
