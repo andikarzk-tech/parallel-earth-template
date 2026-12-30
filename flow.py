@@ -33,7 +33,7 @@ GAYA = {
     'gambar': 'clean flat 2D cartoon, bold simple shapes, smooth animation',
 }
 WAJAH = {'happy': 'happy, bright smile', 'shock': 'shocked, eyes wide open, jaw dropped', 'panic': 'panicking, sweating', 'sleepy': 'very sleepy, eyes half closed',
-         'angry': 'annoyed, frowning', 'sad': 'sad, eyes looking down', 'smug': 'smug half smile', 'cry': 'crying comically', 'love': 'completely in love, eyes sparkling',
+         'angry': 'annoyed, frowning', 'sad': 'sad, eyes looking down', 'smug': 'smug, with a half smile', 'cry': 'crying comically', 'love': 'completely in love, eyes sparkling',
          'confused': 'confused, one eyebrow raised'}
 GERAK = {'idle': 'stands and reacts with the face', 'talk': 'gestures with both hands', 'sit': 'sits on a chair', 'walk': 'walks through the scene', 'run': 'runs in a hurry',
          'jump': 'jumps up and down', 'fall': 'trips and falls over in a funny, harmless way', 'facepalm': 'puts a hand over the face', 'shrug': 'shrugs', 'point': 'points at something off to the side',
@@ -44,6 +44,9 @@ BENDA = {'alarm': 'a ringing alarm clock on a table', 'phone': 'a smartphone in 
 SUASANA = {'impact': 'a sudden dramatic moment', 'speed': 'fast movement', 'sparkle': 'magical sparkles', 'rain': 'rain falling', 'idea': 'a glowing light bulb above the head', 'hearts': 'floating hearts',
            'stars': 'little stars spinning', 'fire': 'cartoon flames in the background'}
 KAMERA = ('medium shot, slow push in', 'wide shot, gentle camera drift', 'low angle medium shot', 'medium close-up, almost static', 'wide shot, slow tracking move')
+
+
+TULISAN = re.compile(r'\b(signs?|signboard|says|reads|reading|written|texts?|words?|letters?|captions?|subtitles?|logos?|labels?|labell?ed|title)\b', re.I)
 
 
 def sekarang():
@@ -71,7 +74,7 @@ def prompt_adegan(sc, i, gaya, ulang=0):
     malam = 'night' in str(sc.get('setting')); tempat = bersih(str(sc.get('setting') or 'living room').replace('at night', ''), 40)
     p = [f'Vertical 9:16, one continuous 8-second shot. Style: {GAYA.get(gaya, GAYA["mainan"])}.',
          'The main character is exactly the one in the attached reference image: same face, colours, proportions and clothes, redrawn in this style.']
-    if bersih(sc.get('shot'), 260):
+    if bersih(sc.get('shot'), 260) and not TULISAN.search(sc['shot']):  # bidikan yang meminta tulisan akan memunculkan huruf rusak di klip
         p.append('What happens: ' + bersih(sc['shot'], 260).rstrip('.') + '.')
     p.append(f'Place: {tempat}{", at night with warm lamps" if malam else ", bright daylight"}. The main character looks {WAJAH.get(sc.get("expression"), "happy")} and {GERAK.get(sc.get("action"), GERAK["idle"])}.')
     if sc.get('other') in LAIN:
@@ -144,7 +147,7 @@ def naskah(D, n):
     D.SC_MIN = D.SC_MAX = n; D.DURATION = n * 7; D.WORDS_MIN, D.WORDS_MAX = n * 14, n * 20; asli = D.build_prompt
     D.build_prompt = lambda *a: asli(*a) + (f'\nEXTRA RULES: exactly {n} scenes. Every "say" has 14 to 20 words, because each scene is one 8-second clip. Add one more field to every scene: '
                                             '"shot": one English sentence (15 to 30 words) that describes the visible action from start to end for a video generator. Describe only what is seen. '
-                                            'No camera words, no spoken words, no text on screen, no brands, no real people. Call the host "the main character".')
+                                            'No camera words, no spoken words. Never mention signs, labels, screens with text, writing or icons. "sign" is always empty. No brands, no real people. Call the host "the main character".')
     return D.ask_gemini(1, D.done_titles())[0]
 
 

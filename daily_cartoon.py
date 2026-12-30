@@ -260,7 +260,7 @@ def ask_gemini(n, avoid):
         for attempt in range(2):
             try:
                 r = requests.post(f'https://generativelanguage.googleapis.com/v1beta/{model}:generateContent',
-                                  headers={'x-goog-api-key': KEY}, timeout=180,
+                                  headers={'x-goog-api-key': KEY}, timeout=90,
                                   json={'contents': [{'parts': [{'text': prompt}]}],
                                         'generationConfig': {'temperature': 1.0, 'responseMimeType': 'application/json'}})
                 r.raise_for_status()
