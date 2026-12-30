@@ -4,14 +4,17 @@ import math
 
 import cairocffi as cairo
 
+from bagian import gambar_bagian, rapikan_bagian, uraikan
+
 INK = (0.17, 0.17, 0.16)
 WHITE = (1, 1, 1)
 PINK = (0.85, 0.35, 0.19)
 GAYA = {  # kepala, tinggi, lebar, garis
     'mini': (46, 32, 30, 0), 'datar': (30, 62, 24, 0), 'kertas': (36, 48, 28, 0), 'coret': (32, 56, 20, 2)}
-TOKOH = ('orang', 'kucing', 'beruang', 'kelinci')
+TOKOH = ('orang', 'kucing', 'beruang', 'kelinci', 'polos')  # polos = muka hewan tanpa telinga dan ekor, dasar untuk dirakit
 RAMBUT = ('pendek', 'panjang', 'hijab', 'topi', 'botak')
 MATA = ('titik', 'bulat', 'senyum')
+MOTIF = ('polos', 'garis', 'belang', 'bintik', 'kotak')
 BATAS = {'kepala': (20, 58), 'tinggi': (30, 84), 'lebar': (16, 40), 'garis': (0, 5)}
 WARNA = {'kulit': '#e0a878', 'baju': '#1d9e75', 'celana': '#3c3489', 'helai': '#444444'}
 EXPRESSIONS = ('happy', 'shock', 'panic', 'sleepy', 'angry', 'sad', 'smug', 'cry', 'love', 'confused')
@@ -39,7 +42,20 @@ def rapikan(c):
     for k, d in WARNA.items():
         v = str(c.get(k) or d)
         o[k] = v if len(v) == 7 and v[0] == '#' and all(x in '0123456789abcdefABCDEF' for x in v[1:]) else d
+    o['kotak'] = min(1, max(0, float(c.get('kotak') or 0))) if str(c.get('kotak') or 0).replace('.', '', 1).isdigit() else 0
+    o['motif'] = c.get('motif') if c.get('motif') in MOTIF else 'polos'
+    v = str(c.get('warna_motif') or ''); o['warna_motif'] = v if len(v) == 7 and v[0] == '#' and all(x in '0123456789abcdefABCDEF' for x in v[1:]) else '#ffffff'
+    o['bagian'] = rapikan_bagian(c.get('bagian'))
     return o
+
+
+def superbulat(c, h, k, tegak=1.0):
+    """Kepala: 0 = bulat, 1 = kotak bersudut tumpul."""
+    n = 2 + 6 * k * k + 2 * k
+    for i in range(72):
+        a = i * math.tau / 72; x, y = math.cos(a), math.sin(a); r = (abs(x) ** n + abs(y) ** n) ** (-1 / n)
+        (c.move_to if i == 0 else c.line_to)(x * r * h, y * r * h * tegak)
+    c.close_path()
 
 
 class Lapis:
@@ -53,6 +69,28 @@ class Lapis:
 
     def tali(self, jalur, warna, tebal, tepi=True):
         self.p.append((self.c.get_matrix(), jalur, warna, tebal, tepi))
+
+    def motif(self, jalur, warna, jenis, kotak):
+        """Corak di dalam bentuk yang sama dengan jalur. kotak = (x0, y0, x1, y1, langkah)."""
+        self.p.append((self.c.get_matrix(), jalur, warna, (jenis, kotak), False))
+
+    def _corak(self, b):
+        m, jalur, w, (jenis, (x0, y0, x1, y1, d)), _ = b; c = self.c
+        c.save(); c.set_matrix(m); c.new_path(); jalur(c); c.clip(); c.set_source_rgb(*w); nx, ny = int((x1 - x0) / d) + 2, int((y1 - y0) / d) + 2; xm = (x0 + x1) / 2
+        if jenis in ('garis', 'kotak'):
+            for i in range(ny):
+                if i % 2 == 0:
+                    c.rectangle(x0 - 5, y0 + (i + .4) * d, x1 - x0 + 10, d * (1 if jenis == 'garis' else .55)); c.fill()
+        if jenis in ('belang', 'kotak'):
+            q = int(nx / 2) // 2 * 2 + 2
+            for i in range(-q, q + 1):
+                if i % 2 == 0:
+                    c.rectangle(xm + (i - (.5 if jenis == 'belang' else .27)) * d, y0 - 5, d * (1 if jenis == 'belang' else .55), y1 - y0 + 20); c.fill()
+        if jenis == 'bintik':
+            for j in range(ny + 1):
+                for i in range(-nx, nx + 1):
+                    c.new_sub_path(); c.arc(xm + (i + (.5 if j % 2 else 0)) * d * 1.5, y0 + (j + .3) * d * 1.15, d * .36, 0, math.tau); c.fill()
+        c.restore()
 
     def bulat(self, x, y, rx, ry, warna, tepi=True):
         def j(c):
@@ -79,6 +117,8 @@ class Lapis:
                 if b[4]:
                     self._satu(b, self.garis + self.putih, WHITE)
         for b in self.p:
+            if isinstance(b[3], tuple):
+                self._corak(b); continue
             if self.garis and b[4]:
                 self._satu(b, self.garis, INK)
             self._satu(b, 0, b[2])
@@ -225,7 +265,7 @@ def wajah(L, C, h, tk, expr, buka, t, coret, hewan, mulut=None, sisi=False):
     L.c.set_matrix(geser)
 
 
-def badan_samping(L, C, G, aksi, t, expr, mulut, bawa, kulit, celana, baju, helai):
+def badan_samping(L, C, G, aksi, t, expr, mulut, bawa, kulit, celana, baju, helai, pasang, U):
     """Tokoh dilihat dari samping, menghadap kanan. Dipakai saat berjalan dan berlari."""
     c, (h, tb, w, leg, sh, hy) = L.c, G
     lari, hip, coret, hewan = aksi == 'run', -leg, C['gaya'] == 'coret', C['tokoh'] != 'orang'
@@ -252,8 +292,11 @@ def badan_samping(L, C, G, aksi, t, expr, mulut, bawa, kulit, celana, baju, hela
         if pegang:
             from latar import barang
             barang(L, bawa, tx + 3, ty, 1.0, t, coret)
-        L.bulat(tx, ty, w * .27, w * .27, tangan)
-    if C['tokoh'] == 'orang' and C['rambut'] == 'panjang':
+        n = 'tangan_ki' if s == 1 else 'tangan_ka'
+        pasang(n, 0, tx, ty, ut, True); pasang(n, 1, tx, ty, ut, True); L.bulat(tx, ty, w * .27, w * .27, tangan); pasang(n, 2, tx, ty, ut, True)
+    ub, uk, ut, tengah = U; b0 = (w, tb, w * .74, w)
+    pasang('badan', 0, 0, tengah, b0, True); pasang('kepala', 0, h * .06, hy, uk, True)
+    if C['tokoh'] == 'orang' and C['rambut'] == 'panjang' and C['kotak'] <= .12:
         L.isi(lambda c: (c.move_to(-h * .1, hy - h * .95), c.curve_to(-h * 1.25, hy - h * .9, -h * 1.2, sh, -h * (1.05 + .08 * q), sh + tb * .42),
                          c.line_to(-h * .3, sh + tb * .42), c.curve_to(-h * .2, sh, 0, hy, h * .2, hy), c.close_path()), helai)
     if C['tokoh'] == 'kucing':
@@ -263,11 +306,17 @@ def badan_samping(L, C, G, aksi, t, expr, mulut, bawa, kulit, celana, baju, hela
     if C['tokoh'] == 'kelinci':
         L.bulat(-b - 2, hip - 12, 8, 8, WHITE)
     lengan(-1, gelap(baju), gelap(kulit)); kaki(-1, gelap(celana)); kaki(1, celana)
-    L.isi(lambda c: (c.move_to(-b, sh + 13), c.curve_to(-b, sh + 2, -b + 5, sh, -b + 11, sh), c.line_to(b - 11, sh), c.curve_to(b - 4, sh, b, sh + 3, b, sh + 13),
-                     c.line_to(b * 1.06, hip + 4), c.curve_to(b * .6, hip + 9, -b * .6, hip + 9, -b * 1.06, hip + 4), c.close_path()), baju)
+    torso = lambda c: (c.move_to(-b, sh + 13), c.curve_to(-b, sh + 2, -b + 5, sh, -b + 11, sh), c.line_to(b - 11, sh), c.curve_to(b - 4, sh, b, sh + 3, b, sh + 13),
+                     c.line_to(b * 1.06, hip + 4), c.curve_to(b * .6, hip + 9, -b * .6, hip + 9, -b * 1.06, hip + 4), c.close_path())
+    L.isi(torso, baju)
+    if C['motif'] != 'polos':
+        L.motif(torso, rgb(C['warna_motif']), C['motif'], (-b * 1.06, sh, b * 1.06, hip + 9, max(5, tb / 7)))
+    pasang('badan', 1, 0, tengah, b0, True); pasang('badan', 2, 0, tengah, b0, True)
     c.save(); c.translate(0, sh); c.rotate(.03 * math.sin(t * f * 2)); c.translate(h * .06, hy - sh)
     kepala_samping(L, C, h, sh - hy, tb, b, kulit, helai, gelap(kulit), hewan)
+    pasang('kepala', 1, 0, 0, uk, True)
     wajah(L, C, h, None, expr, 0, t, coret, hewan, mulut, True)
+    pasang('kepala', 2, 0, 0, uk, True)
     c.restore()
     lengan(1, gelap(baju, .9), kulit, bawa in ('phone', 'coffee', 'wallet', 'money'))
 
@@ -281,11 +330,13 @@ def kepala_samping(L, C, h, leher, tb, b, kulit, helai, kulit2, hewan):
         elif tk == 'beruang':
             for d, w in ((.45, kulit2), (0, kulit)):
                 L.bulat(h * (d - .3), -h * .8, h * .3, h * .3, w)
-        else:
+        elif tk == 'kelinci':
             for d, w in ((.3, kulit2), (0, kulit)):
                 L.bulat(h * (d - .32), -h * 1.32, h * .2, h * .62, w)
-        L.bulat(h * .74, h * .34, h * .36, h * .3, kulit); L.bulat(0, 0, h, h * .9, kulit)
+        L.bulat(h * .74, h * .34, h * .36, h * .3, kulit); (L.isi(lambda c: superbulat(c, h, C['kotak'], .9), kulit) if C['kotak'] > .12 else L.bulat(0, 0, h, h * .9, kulit))
         return L.bulat(h * .72, h * .34, h * .32, h * .26, kulit, False)
+    if C['kotak'] > .12:
+        return L.isi(lambda c: superbulat(c, h, C['kotak']), kulit)
     L.bulat(h * .98, h * .22, h * .14, h * .12, kulit)
     if r == 'hijab':
         L.isi(lambda c: (c.move_to(-h * .95, h * .3), c.line_to(-b * 1.15, leher + tb * .32), c.curve_to(-b * .4, leher + tb * .56, b * .6, leher + tb * .54, b * 1.12, leher + tb * .26),
@@ -317,9 +368,15 @@ def karakter(ctx, x, lantai, skala, C, expr='happy', buka=0.0, t=0.0, aksi='idle
         p['kiri'], p['kanan'], p['depan'] = (-max(w, 27) - 21, sh + tb * .66), (max(w, 27) + 21, sh + tb * .66), True
     ctx.save(); ctx.translate(x, lantai); ctx.scale(-skala if balik else skala, skala); ctx.translate(p['geser'], p['y'])
     L = Lapis(ctx, C['garis'], C['gaya'] == 'kertas')
+    BG = uraikan(C.get('bagian') or [], C['kulit'] if not coret else '#ffffff')
+    ub, uk, ut = (w, tb, w * .74, w), (h, h, h, h), (w, w, w, w)
+    tengah = -(leg + tb / 2)
+    def pasang(di, lapis, x, y, u, sisi=False):
+        if BG:
+            ctx.save(); ctx.translate(x, y); gambar_bagian(L, BG, di, lapis, u, sisi, t, rgb); ctx.restore()
     if aksi in ('walk', 'run') and not papan:
         ctx.translate(-p['geser'], -p['y'])
-        badan_samping(L, C, (h, tb, w, leg, sh, hy), aksi, t, expr, mulut if mulut or not buka else (.9, buka, True), bawa, kulit, celana, baju, helai)
+        badan_samping(L, C, (h, tb, w, leg, sh, hy), aksi, t, expr, mulut if mulut or not buka else (.9, buka, True), bawa, kulit, celana, baju, helai, pasang, (ub, uk, ut, tengah))
         L.gambar(); ctx.restore()
         return
     if p['duduk']:
@@ -335,7 +392,9 @@ def karakter(ctx, x, lantai, skala, C, expr='happy', buka=0.0, t=0.0, aksi='idle
         ctx.translate(h * .5, -h * .62); ctx.rotate(-math.pi / 2); ctx.translate(0, 0)
     ctx.rotate(p['miring'])
     hip = -leg
-    if C['tokoh'] == 'orang' and C['rambut'] == 'panjang':
+    pasang('badan', 0, 0, tengah, ub)
+    ctx.save(); ctx.translate(0, sh); ctx.rotate(p['kepala']); ctx.translate(0, hy - sh); pasang('kepala', 0, 0, 0, uk); ctx.restore()
+    if C['tokoh'] == 'orang' and C['rambut'] == 'panjang' and C['kotak'] <= .12:
         ctx.save(); ctx.translate(0, sh); ctx.rotate(p['kepala']); ctx.translate(0, -sh)
         L.isi(lambda c: (c.move_to(-h * 1.02, hy), c.curve_to(-h * 1.15, sh, -h * 1.0, sh + tb * .45, -h * .5, sh + tb * .45), c.line_to(h * .5, sh + tb * .45),
                          c.curve_to(h * 1.0, sh + tb * .45, h * 1.15, sh, h * 1.02, hy), c.close_path()), helai)
@@ -354,18 +413,25 @@ def karakter(ctx, x, lantai, skala, C, expr='happy', buka=0.0, t=0.0, aksi='idle
             barang(L, bawa, tx + 3, ty, 1.0, t, coret)
         if p['depan']:  # tangan di depan muka atau baju: tepi sedikit gelap supaya tidak menyatu
             L.bulat(tx, ty, w * .27 + 1.6, w * .27 + 1.6, tuple(v * .74 for v in kulit))
-        L.bulat(tx, ty, w * .27, w * .27, kulit)
+        pasang('tangan_ka' if s == 1 else 'tangan_ki', 0, tx, ty, ut); pasang('tangan_ka' if s == 1 else 'tangan_ki', 1, tx, ty, ut)
+        L.bulat(tx, ty, w * .27, w * .27, kulit); pasang('tangan_ka' if s == 1 else 'tangan_ki', 2, tx, ty, ut)
     if not p['depan']:
         lengan(-1, p['kiri']); lengan(1, p['kanan'])
     elif aksi == 'facepalm' and not papan:
         lengan(-1, p['kiri'])
     ctx.save(); ctx.translate(0, hip); ctx.scale(1, p['napas']); ctx.translate(0, -hip)
-    L.isi(lambda c: (c.move_to(-w, sh + 12), c.curve_to(-w, sh + 2, -w + 4, sh, -w + 12, sh), c.line_to(w - 12, sh), c.curve_to(w - 4, sh, w, sh + 2, w, sh + 12),
-                     c.line_to(w * 1.05, hip + 4), c.curve_to(w * .6, hip + 9, -w * .6, hip + 9, -w * 1.05, hip + 4), c.close_path()), baju)
+    torso = lambda c: (c.move_to(-w, sh + 12), c.curve_to(-w, sh + 2, -w + 4, sh, -w + 12, sh), c.line_to(w - 12, sh), c.curve_to(w - 4, sh, w, sh + 2, w, sh + 12),
+                     c.line_to(w * 1.05, hip + 4), c.curve_to(w * .6, hip + 9, -w * .6, hip + 9, -w * 1.05, hip + 4), c.close_path())
+    L.isi(torso, baju)
+    if C['motif'] != 'polos':
+        L.motif(torso, rgb(C['warna_motif']), C['motif'], (-w * 1.06, sh, w * 1.06, hip + 9, max(5, tb / 7)))
     ctx.restore()
+    pasang('badan', 1, 0, tengah, ub); pasang('badan', 2, 0, tengah, ub)
     ctx.save(); ctx.translate(0, sh); ctx.rotate(p['kepala']); ctx.translate(0, hy - sh)
     kepala(L, C, h, sh - hy, tb, w, kulit, helai, hewan)
+    pasang('kepala', 1, 0, 0, uk)
     wajah(L, C, h, None, expr, buka, t, coret, hewan, mulut)
+    pasang('kepala', 2, 0, 0, uk)
     ctx.restore()
     if p['depan']:
         if papan:  # lengan di belakang kertas, tangan di depannya
@@ -408,8 +474,10 @@ def kepala(L, C, h, leher, tb, w, kulit, helai, hewan):
     elif tk == 'kelinci':
         for s in (-1, 1):
             L.bulat(s * h * .4, -h * 1.35, h * .2, h * .62, kulit)
-    if hewan:
+    if hewan and C['kotak'] <= .12:
         return L.bulat(0, 0, h, h * .9, kulit)
+    if C['kotak'] > .12:
+        return L.isi(lambda c: superbulat(c, h, C['kotak'], .9 if hewan else 1), kulit)
     if r == 'hijab':
         L.isi(lambda c: (c.move_to(-h * .95, h * .45), c.line_to(-w * 1.1, leher + tb * .3), c.curve_to(-w * .5, leher + tb * .55, w * .5, leher + tb * .55, w * 1.1, leher + tb * .3),
                          c.line_to(h * .95, h * .45), c.close_path()), helai)

@@ -115,7 +115,7 @@ Return ONLY JSON: {"videos": [{"title": "...", "description": "...", "hashtags":
 "scenes": [{"setting": "...", "expression": "...", "action": "...", "other": "...", "other_expression": "...",
 "fx": "...", "prop": "...", "sign": "", "caption": "...", "say": "..."}]}]}"""
 
-_WHO = {'kucing': 'a cute cartoon cat', 'beruang': 'a cute cartoon bear', 'kelinci': 'a cute cartoon rabbit'}.get(
+_WHO = {'kucing': 'a cute cartoon cat', 'beruang': 'a cute cartoon bear', 'kelinci': 'a cute cartoon rabbit', 'polos': 'a cute original cartoon creature'}.get(
     CHARACTER.get('tokoh'), 'a cartoon woman' if CHARACTER.get('rambut') in ('hijab', 'panjang') else 'a cartoon person')
 _HOST = f'The ONLY recurring character is the host: {_WHO}. Never describe how the host looks. Global English audience.'
 _LANG_ID = ('\nLANGUAGE (very important): the audience is Indonesian. Write "title", "description", "hashtags" (mix Indonesian tags with #shorts), '

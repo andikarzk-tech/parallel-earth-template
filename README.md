@@ -30,10 +30,13 @@ Blok `character` di `channel.json`. Semua kolom opsional, yang kosong memakai ba
 | Kolom | Isi |
 |---|---|
 | `gaya` | `mini` (mungil bulat), `datar` (datar modern), `kertas` (gunting kertas), `coret` (coret tangan) |
-| `tokoh` | `orang`, `kucing`, `beruang`, `kelinci` |
+| `tokoh` | `orang`, `kucing`, `beruang`, `kelinci`, `polos` (dasar untuk dirakit) |
 | `rambut` | `pendek`, `panjang`, `hijab`, `topi`, `botak` (hanya untuk orang) |
 | `mata` | `titik`, `bulat`, `senyum` |
 | `kepala` 20-58, `tinggi` 30-84, `lebar` 16-40, `garis` 0-5 | ukuran |
+| `kotak` 0-1 | kepala bulat sampai kotak |
+| `motif`, `warna_motif` | corak baju: `polos`, `garis`, `belang`, `bintik`, `kotak` |
+| `bagian` | bagian rakitan, paling mudah dibuat dari PAPIBAKUL STUDIO. Daftar bagian siap pakai ada di `mesin2d/bagian.json` |
 | `kulit`, `baju`, `celana`, `helai` | warna `#RRGGBB` (`helai` = rambut, hijab, atau topi) |
 
 Tokoh pendukung (bos, teman, ibu, kucing) mengikuti gaya yang sama dengan warna berbeda.

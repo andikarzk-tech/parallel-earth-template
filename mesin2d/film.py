@@ -17,6 +17,7 @@ SINI = os.path.dirname(os.path.abspath(__file__))
 if SINI not in sys.path:
     sys.path.insert(0, SINI)
 
+from bagian import putar, uraikan
 from figur import ACTIONS, EXPRESSIONS, INK, WHITE, garis, karakter, poli, rapikan, rgb
 from latar import (H, LANTAI, W, Pena, barang, campur, judul_adegan, latar, merek, pilih_tempat, subtitel)
 
@@ -211,7 +212,7 @@ def setel_volume(masuk, keluar, target=LUFS, log=print):
 # ------------------------------------------------------------ adegan
 def teman(C, siapa):
     """Tokoh kedua: segaya dengan tokoh utama, tapi beda orang dan beda warna."""
-    o = dict(C); hewan = C['tokoh'] != 'orang'
+    o = dict(C, bagian=[], kotak=0, motif='polos'); hewan = C['tokoh'] != 'orang'
     warna = [w for w in ('#d85a30', '#378add', '#7f77dd', '#d4537e', '#1d9e75', '#ba7517') if sum(abs(a - b) for a, b in zip(rgb(w), rgb(C['baju']))) > .45]
     if siapa == 'cat':
         o.update(tokoh='kucing', kulit='#ef9f27' if C['tokoh'] != 'kucing' else '#878787', baju=warna[1])
@@ -228,7 +229,13 @@ def teman(C, siapa):
 
 
 def tinggi_tokoh(C):
-    return C['tinggi'] * 1.75 + C['kepala'] * 1.85
+    """Tinggi untuk menentukan ukuran di layar. Topi atau tanduk yang sangat tinggi ikut dihitung supaya tidak menabrak judul."""
+    puncak = 1.35
+    for z in uraikan(C.get('bagian') or [], '#ffffff'):
+        if z['di'] == 'kepala':
+            r = [math.radians(v) for v in z['r']]; ujung = putar((0, z['u'][1], 0), r)[1] if z['b'] in ('kerucut', 'silinder', 'pil', 'daun', 'lengkung') else max(z['u'][:2])
+            puncak = max(puncak, z['p'][1] + ujung)
+    return C['tinggi'] * 1.75 + C['kepala'] * (1.85 + (puncak - 1.35) * .8)
 
 
 def lembut(x):
