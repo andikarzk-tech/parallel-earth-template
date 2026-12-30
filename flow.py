@@ -38,7 +38,8 @@ WAJAH = {'happy': 'happy, bright smile', 'shock': 'shocked, eyes wide open, jaw 
 GERAK = {'idle': 'stands and reacts with the face', 'talk': 'gestures with both hands', 'sit': 'sits on a chair', 'walk': 'walks through the scene', 'run': 'runs in a hurry',
          'jump': 'jumps up and down', 'fall': 'trips and falls over in a funny, harmless way', 'facepalm': 'puts a hand over the face', 'shrug': 'shrugs', 'point': 'points at something off to the side',
          'dance': 'does a silly little dance', 'sleep': 'sleeps in bed under a blanket', 'shiver': 'shivers all over', 'type': 'types quickly on a laptop', 'celebrate': 'celebrates with both arms in the air'}
-LAIN = {'boss': 'a strict office boss in a dark suit', 'friend': 'a cheerful friend wearing a cap', 'mom': 'a warm motherly woman', 'cat': 'a small orange cat'}
+# ciri tetap, supaya tokoh pendukung tidak berganti orang di klip berikutnya
+LAIN = {'boss': 'a strict middle-aged office boss with short black side-parted hair, square black glasses, a dark grey suit and a black tie', 'friend': 'a cheerful friend with a blue baseball cap, short curly black hair and an orange T-shirt', 'mom': 'a warm motherly woman with a brown bun, a purple dress and a white apron', 'cat': 'a small orange cat with a white belly'}
 BENDA = {'alarm': 'a ringing alarm clock on a table', 'phone': 'a smartphone in the hand', 'wallet': 'a wallet in the hand', 'coffee': 'a cup of coffee in the hand', 'laptop': 'a laptop on a desk',
          'food': 'a plate of food on a table', 'money': 'some banknotes in the hand', 'clock': 'a big clock on the wall', 'bed': 'a cosy bed'}
 SUASANA = {'impact': 'a sudden dramatic moment', 'speed': 'fast movement', 'sparkle': 'magical sparkles', 'rain': 'rain falling', 'idea': 'a glowing light bulb above the head', 'hearts': 'floating hearts',
@@ -73,7 +74,8 @@ def prompt_adegan(sc, i, gaya, ulang=0):
     """Prompt bahasa Inggris untuk satu klip. Dirakit dari kode adegan, ditambah kalimat bidikan dari Gemini kalau ada."""
     malam = 'night' in str(sc.get('setting')); tempat = bersih(str(sc.get('setting') or 'living room').replace('at night', ''), 40)
     p = [f'Vertical 9:16, one continuous 8-second shot. Style: {GAYA.get(gaya, GAYA["mainan"])}.',
-         'The main character is exactly the one in the attached reference image: same face, colours, proportions and clothes, redrawn in this style.']
+         'The main character is exactly the one in the attached reference image: same face, colours, proportions and clothes, redrawn in this style.' if i == 0 else
+         'The attached references show the main character: the sheet and a finished shot from the same film. Match the finished shot exactly: same face, hair, clothes, colours, proportions and rendering style. Only the action, place and camera change.']
     if bersih(sc.get('shot'), 260) and not TULISAN.search(sc['shot']):  # bidikan yang meminta tulisan akan memunculkan huruf rusak di klip
         p.append('What happens: ' + bersih(sc['shot'], 260).rstrip('.') + '.')
     p.append(f'Place: {tempat}{", at night with warm lamps" if malam else ", bright daylight"}. The main character looks {WAJAH.get(sc.get("expression"), "happy")} and {GERAK.get(sc.get("action"), GERAK["idle"])}.')
@@ -117,7 +119,8 @@ def baca():
 
 def teks_adegan(a, i):
     s = a['naskah']['scenes'][i]
-    return (f'<b>Adegan {i + 1} dari {len(a["naskah"]["scenes"])}</b>\nNarasi: <i>{html.escape(str(s["say"]))}</i>\n\n<pre>{html.escape(a["prompt"][i])}</pre>\n'
+    acuan = '' if i == 0 else '\n<b>Pakai 2 acuan:</b> gambar tokoh dan hasil klip adegan 1.\n'
+    return (f'<b>Adegan {i + 1} dari {len(a["naskah"]["scenes"])}</b>\nNarasi: <i>{html.escape(str(s["say"]))}</i>\n{acuan}\n<pre>{html.escape(a["prompt"][i])}</pre>\n'
             f'Balas pesan ini dengan klipnya.')
 
 
@@ -168,7 +171,7 @@ def paket():
     with open(f, 'rb') as b:
         r = tg(token, 'sendDocument', {'document': ('acuan.png', b, 'image/png')}, chat_id=cid, parse_mode='HTML', caption=(
             f'🎬 <b>{html.escape(v["title"])}</b>\n\n1. Simpan gambar ini ke HP.\n2. Buka flow.google.com, pilih Video, lalu Ingredients. Unggah gambar ini.\n3. Atur: Veo 3.1 Lite, 9:16, 8 detik, 1 hasil.\n'
-            f'4. Salin prompt di bawah satu per satu, lalu buat klipnya.\n5. Balas tiap pesan dengan klipnya.\n\n{n} klip = {n * 10} kredit. Akun gratis dapat 50 kredit sehari. Jam 21.00 sampai 24.00 WIB akun gratis sering tidak bisa membuat video.'))
+            f'4. Buat klip adegan 1 dulu sampai tokohnya pas.\n5. Untuk adegan lain, sertakan juga hasil klip adegan 1 sebagai acuan, supaya tokohnya tetap sama.\n6. Balas tiap pesan dengan klipnya.\n\n{n} klip = {n * 10} kredit. Akun gratis dapat 50 kredit sehari. Jam 21.00 sampai 24.00 WIB akun gratis sering tidak bisa membuat video.'))
     if 'galat' in r:
         raise RuntimeError('Telegram menolak gambar acuan: ' + r['galat'])
     for i in range(n):
