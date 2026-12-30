@@ -1,16 +1,19 @@
 """Mode Google Flow: mesin menulis cerita dan prompt, pembeli membuat klipnya di Google Flow, mesin merakit videonya.
 
 python flow.py paket  -> kirim gambar acuan karakter dan prompt tiap adegan ke Telegram
-python flow.py cek    -> baca balasan (klip dan perintah), catat, tentukan apakah sudah waktunya dirakit
+python flow.py terima -> catat balasan (klip dan perintah), tentukan apakah sudah waktunya dirakit
 python flow.py rakit  -> unduh klip, tambah suara, teks, musik, lalu kirim video jadi
 
 Google Flow tidak punya API resmi, jadi klip dibuat manual oleh pembeli di akunnya sendiri.
 Adegan yang klipnya tidak ada diisi animasi 2D, supaya video tetap jadi."""
 import datetime
+import glob
 import html
 import json
 import os
+import random
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,6 +23,8 @@ import requests
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CATATAN = os.path.join(ROOT, 'flow', 'aktif.json')
+MASUK = os.path.join(ROOT, 'flow', 'masuk')  # satu berkas per balasan
+KUNCI = os.path.join(ROOT, 'flow', 'dirakit.txt')  # tanda sedang dirakit
 API = os.environ.get('TG_API', 'https://api.telegram.org')
 WIB = datetime.timezone(datetime.timedelta(hours=7))
 BATAS_MB = 20  # batas unduh berkas untuk bot Telegram
@@ -158,12 +163,15 @@ def paket():
     D = mesin(); token, cid = D.TG, D.chat_id(); lama = baca()
     if not (token and cid):
         raise RuntimeError('Mode Flow butuh TELEGRAM_BOT_TOKEN dan TELEGRAM_CHAT_ID')
-    if lama and lama['tanggal'] == str(sekarang().date()) and (lama['status'] == 'menunggu' or os.environ.get('GITHUB_EVENT_NAME') == 'schedule'):  # jadwal cadangan tidak mengirim dua kali
+    if lama and lama['tanggal'] == str(sekarang().date()) and (lama['status'] == 'menunggu' or 'schedule' in (os.environ.get('GITHUB_EVENT_NAME'), os.environ.get('SUMBER'))):  # jadwal cadangan tidak mengirim dua kali
         print('Paket hari ini sudah dikirim.'); return
     w = sekarang(); n = jumlah_klip(D.CH); gaya = str((D.CH.get('flow') or {}).get('gaya') or 'mainan'); v = naskah(D, n) if not D.MOCK else contoh(n)
     v['scenes'] = v['scenes'] if len(v['scenes']) <= n else v['scenes'][:n - 1] + v['scenes'][-1:]  # kalau kelebihan, penutup cerita tetap ikut
     a = {'status': 'menunggu', 'tanggal': str(sekarang().date()), 'naskah': v, 'prompt': [prompt_adegan(s, i, gaya) for i, s in enumerate(v['scenes'])], 'gaya': gaya, 'ulang': 0,
          'pesan': {}, 'klip': {}, 'offset': 0, 'coba': 0, 'batas': (w.replace(hour=22, minute=0) if w.hour < 16 else (w + datetime.timedelta(days=1)).replace(hour=12, minute=0)).strftime('%Y-%m-%dT%H:%M')}
+    shutil.rmtree(MASUK, ignore_errors=True)
+    if os.path.exists(KUNCI):
+        os.remove(KUNCI)
     u = tg(token, 'getUpdates', offset=-1, timeout=0)  # pesan sebelum paket ini diabaikan
     a['offset'] = u[-1]['update_id'] + 1 if isinstance(u, list) and u else 0
     f = gambar_acuan(D.CHARACTER, os.path.join(tempfile.gettempdir(), 'acuan.png'))
@@ -183,53 +191,159 @@ def paket():
     simpan(a); print('Paket terkirim:', v['title'], n, 'adegan')
 
 
-# ------------------------------------------------------------ langkah 2: baca balasan
-def cek():
-    """Kembalikan True kalau sudah waktunya merakit."""
-    token = os.environ.get('TELEGRAM_BOT_TOKEN', '').strip(); cid = os.environ.get('TELEGRAM_CHAT_ID', '').strip(); a = baca()
-    if not a or a['status'] != 'menunggu' or not token:
+# ------------------------------------------------------------ langkah 2: terima balasan
+# Tiap balasan disimpan sebagai berkas sendiri di flow/masuk, jadi beberapa klip yang datang bersamaan tidak saling menimpa.
+# Balasan datang dari situs (isian "pesan" pada workflow) atau, kalau situs tidak tersambung, dijemput lewat getUpdates.
+def git(*a):
+    return subprocess.run(['git', '-C', ROOT, '-c', 'user.name=video-bot', '-c', 'user.email=bot@users.noreply.github.com', *a], capture_output=True, text=True)
+
+
+def ada_git():
+    return os.environ.get('FLOW_GIT', '1') != '0' and git('remote').stdout.strip() != ''
+
+
+def dorong(pesan):
+    """Simpan folder flow ke repo. Kalau didahului Run lain, ambil dulu lalu ulangi."""
+    if not ada_git():
+        return True
+    git('add', '-A', 'flow')
+    if git('commit', '-q', '-m', pesan).returncode:
+        return True
+    for k in range(10):
+        git('pull', '--rebase', '-q')
+        if git('push', '-q', 'origin', 'HEAD:main').returncode == 0:
+            return True
+        time.sleep(random.uniform(.5, 2 + k))
+    return False
+
+
+def kejadian():
+    """Semua balasan yang sudah tersimpan, urut waktu."""
+    k = []
+    for f in glob.glob(os.path.join(MASUK, '*.json')):
+        try:
+            k.append(json.load(open(f, encoding='utf-8')))
+        except (OSError, ValueError):
+            pass
+    return sorted(k, key=lambda e: e['uid'])
+
+
+def keadaan(a, daftar=None):
+    """Catatan paket ditambah semua balasan. a['klip'], a['pesan'], dan a['prompt'] jadi yang terbaru."""
+    a = json.loads(json.dumps(a)); n = len(a['naskah']['scenes']); a['jadi'] = False
+    for e in kejadian() if daftar is None else daftar:
+        a['offset'] = max(a.get('offset', 0), e['uid'] + 1); j = e['jenis']
+        if j == 'klip':
+            i = e.get('i'); kosong = [x for x in range(n) if str(x) not in a['klip']]; i = a['pesan'].get(e.get('balas') or '', i); i = (kosong[0] if kosong else None) if i is None else i
+            if i is not None and i < n:
+                a['klip'][str(i)] = e['berkas']
+        elif j == 'ulang':
+            a['prompt'][e['i']] = e['prompt']; a['klip'].pop(str(e['i']), None); a['pesan'][str(e['pesan'])] = e['i']; a['ulang'] += 1
+        elif j == 'jadi':
+            a['jadi'] = True
+        elif j == 'batal':
+            a['status'] = 'batal'
+    a['kurang'] = [i + 1 for i in range(n) if str(i) not in a['klip']]
+    a['siap'] = a['status'] == 'menunggu' and (a['jadi'] or not a['kurang'] or sekarang().strftime('%Y-%m-%dT%H:%M') >= a['batas']); return a
+
+
+def urai(q, a, token, cid):
+    """Satu pesan Telegram -> (kejadian atau None, kalimat balasan atau '')."""
+    m = q.get('message') or {}; n = len(a['naskah']['scenes']); t = str(m.get('text') or m.get('caption') or '').strip(); d = m.get('document') or {}
+    f = m.get('video') or m.get('animation') or (d if str(d.get('mime_type', '')).startswith('video/') else None); e = {'uid': q['update_id']}
+    if f:
+        if (f.get('file_size') or 0) > BATAS_MB * 1024 * 1024:
+            return None, f'Klipnya lebih dari {BATAS_MB} MB. Kirim ulang sebagai video biasa, bukan berkas.'
+        k = re.match(r'\D{0,10}([1-9])\b', t); k = int(k.group(1)) - 1 if k else None
+        return dict(e, jenis='klip', berkas=f['file_id'], balas=str((m.get('reply_to_message') or {}).get('message_id') or ''), i=k if k is not None and k < n else None), ''
+    if re.match(r'/(jadi|batal)\b', t):
+        return dict(e, jenis=t[1:].split()[0].split('@')[0]), ''
+    if re.match(r'/ulang\b', t):
+        k = re.search(r'\d+', t); i = int(k.group()) - 1 if k else -1
+        if not 0 <= i < n:
+            return None, f'Tulis nomor adegannya, misalnya /ulang 2. Adegannya 1 sampai {n}.'
+        u = a['ulang'] + 1; a['prompt'][i] = prompt_adegan(dict(a['naskah']['scenes'][i], shot='') if u % 2 else a['naskah']['scenes'][i], i, a['gaya'], u)
+        r = tg(token, 'sendMessage', chat_id=cid, parse_mode='HTML', text=teks_adegan(a, i))
+        return (dict(e, jenis='ulang', i=i, prompt=a['prompt'][i], pesan=r['message_id']), '') if 'message_id' in r else (None, 'Prompt barunya gagal dikirim. Coba /ulang sekali lagi.')
+    return None, 'status' if t else ''
+
+
+def ambil(token, cid, offset):
+    """Pesan baru: dari situs kalau dibangunkan situs, selain itu dijemput dari Telegram."""
+    p = os.environ.get('PESAN', '').strip()
+    if p:
+        q = json.loads(p); return [q] if isinstance(q.get('update_id'), int) else []
+    u = tg(token, 'getUpdates', offset=offset, timeout=0, limit=100, allowed_updates='["message"]')  # kalau situs tersambung, Telegram menolak dan daftarnya kosong
+    for q in u if isinstance(u, list) else []:
+        q['asing'] = str(((q.get('message') or {}).get('chat') or {}).get('id')) != cid  # hanya pemilik bot yang dilayani
+    return u if isinstance(u, list) else []
+
+
+def kunci():
+    """Hanya satu Run yang boleh merakit. Yang pertama berhasil mendorong berkas kunci yang menang."""
+    for k in range(8):
+        if ada_git():
+            git('fetch', '-q', 'origin', 'main'); git('reset', '-q', '--hard', 'origin/main')
+        a = baca()
+        if os.path.exists(KUNCI) or not a or not keadaan(a)['siap']:
+            return False
+        open(KUNCI, 'w').write(os.environ.get('GITHUB_RUN_ID', '1') + '\n')
+        if not ada_git():
+            return True
+        git('add', '-A', 'flow'); git('commit', '-q', '-m', 'mulai merakit')
+        if git('push', '-q', 'origin', 'HEAD:main').returncode == 0:
+            return True
+        time.sleep(random.uniform(.3, 2))
+    return False
+
+
+def terima():
+    """Catat balasan baru. Kembalikan True kalau Run ini yang bertugas merakit."""
+    token = os.environ.get('TELEGRAM_BOT_TOKEN', '').strip(); cid = os.environ.get('TELEGRAM_CHAT_ID', '').strip(); a = baca(); langsung = bool(os.environ.get('PESAN', '').strip())
+    if not a or not token:
+        print('Belum ada paket.'); return False
+    bilang = lambda t: tg(token, 'sendMessage', chat_id=cid, text=t)
+    if a['status'] != 'menunggu':
+        if langsung:
+            bilang('Belum ada video yang menunggu klip. Prompt berikutnya dikirim sesuai jadwalmu.')
         print('Tidak ada paket yang menunggu.'); return False
-    n = len(a['naskah']['scenes']); baru, salah, jadi, lihat = [], [], False, False
-    while True:
-        u = tg(token, 'getUpdates', offset=a['offset'], timeout=0, limit=100, allowed_updates='["message"]')
-        if not isinstance(u, list) or not u:
-            break
-        for q in u:
-            a['offset'] = q['update_id'] + 1; m = q.get('message') or {}
-            if str((m.get('chat') or {}).get('id')) != cid:  # hanya pemilik bot
-                continue
-            t = str(m.get('text') or m.get('caption') or '').strip(); d = m.get('document') or {}; f = m.get('video') or m.get('animation') or (d if str(d.get('mime_type', '')).startswith('video/') else None)
-            if f:
-                r = str((m.get('reply_to_message') or {}).get('message_id') or ''); k = re.match(r'\D{0,10}([1-9])\b', t); kosong = [i for i in range(n) if str(i) not in a['klip']]
-                i = a['pesan'].get(r); i = int(k.group(1)) - 1 if i is None and k and int(k.group(1)) <= n else i; i = (kosong[0] if kosong else None) if i is None else i
-                if i is None:
-                    salah.append('Semua adegan sudah punya klip. Balas pesan adegannya kalau mau mengganti.')
-                elif (f.get('file_size') or 0) > BATAS_MB * 1024 * 1024:
-                    salah.append(f'Klip adegan {i + 1} lebih dari {BATAS_MB} MB. Kirim ulang sebagai video biasa, bukan berkas.')
-                else:
-                    a['klip'][str(i)] = f['file_id']; baru.append(i + 1)
-            elif re.match(r'/jadi\b', t):
-                jadi = True
-            elif re.match(r'/batal\b', t):
-                a['status'] = 'batal'; simpan(a); tg(token, 'sendMessage', chat_id=cid, text='Oke, video hari ini dilewati.'); return False
-            elif re.match(r'/ulang\b', t):
-                k = re.search(r'\d+', t); i = int(k.group()) - 1 if k else -1
-                if 0 <= i < n:
-                    a['ulang'] += 1; a['prompt'][i] = prompt_adegan(dict(a['naskah']['scenes'][i], shot='') if a['ulang'] % 2 else a['naskah']['scenes'][i], i, a['gaya'], a['ulang']); a['klip'].pop(str(i), None)
-                    r = tg(token, 'sendMessage', chat_id=cid, parse_mode='HTML', text=teks_adegan(a, i))
-                    if 'message_id' in r:
-                        a['pesan'][str(r['message_id'])] = i
-                else:
-                    salah.append(f'Tulis nomor adegannya, misalnya /ulang 2. Adegannya 1 sampai {n}.')
-            elif t:
-                lihat = True
-    kurang = [i + 1 for i in range(n) if str(i) not in a['klip']]; lewat = sekarang().strftime('%Y-%m-%dT%H:%M') >= a['batas']; rakit = jadi or lewat or not kurang; simpan(a)
-    urut = lambda x: ', '.join(map(str, sorted(set(x))))
+    if os.path.exists(KUNCI):
+        if langsung:
+            bilang('Videonya sedang dirakit, tunggu beberapa menit.')
+        print('Sedang dirakit Run lain.'); return False
+    k = keadaan(a); baru, ucap, lihat = [], [], False
+    for q in ambil(token, cid, k['offset']):
+        e, t = (None, '') if q.get('asing') else urai(q, k, token, cid); e = e or (None if langsung else {'uid': q['update_id'], 'jenis': 'lewat'})  # yang dijemput dicatat semua, supaya tidak dibaca dua kali
+        lihat = lihat or t == 'status'; ucap += [t] if t and t != 'status' else []
+        if e:
+            baru.append(e); os.makedirs(MASUK, exist_ok=True); json.dump(e, open(os.path.join(MASUK, f"{e['uid']}.json"), 'w', encoding='utf-8'), ensure_ascii=False); k = keadaan(a)
+    if baru and not dorong('balasan telegram'):
+        bilang('Klipnya belum tersimpan. Kirim ulang sebentar lagi.'); return False
+    k = keadaan(baca())
+    if k['status'] == 'batal':
+        k['status'] = 'batal'; tutup(k); dorong('dilewati'); bilang('Oke, video hari ini dilewati.'); return False
+    rakit = kunci() if k['siap'] else False; urut = lambda x: ', '.join(map(str, sorted(set(x)))); milik = {e['uid'] for e in baru}; nomor = []
+    for e in kejadian():  # nomor adegan untuk klip yang baru masuk
+        if e['uid'] in milik and e['jenis'] == 'klip':
+            nomor += [int(i) + 1 for i, b in k['klip'].items() if b == e['berkas']]
+    if nomor:
+        ucap.insert(0, f'Klip adegan {urut(nomor)} diterima.')
     if rakit:
-        tg(token, 'sendMessage', chat_id=cid, text=('Semua klip lengkap. ' if not kurang else f'Adegan {urut(kurang)} belum ada klipnya, jadi diisi animasi. ') + 'Videonya sedang dirakit, tunggu beberapa menit.')
-    elif baru or salah or lihat:
-        tg(token, 'sendMessage', chat_id=cid, text='\n'.join(([f'Klip adegan {urut(baru)} diterima.'] if baru else []) + salah + [f'Masih kurang adegan {urut(kurang)}.'] + (['\nPerintah:\n' + TOLONG] if lihat else [])))
-    print('klip', sorted(a['klip']), 'kurang', kurang, 'rakit', rakit); return rakit
+        ucap.append(('Semua klip lengkap. ' if not k['kurang'] else f"Adegan {urut(k['kurang'])} belum ada klipnya, jadi diisi animasi. ") + 'Videonya sedang dirakit, tunggu beberapa menit.')
+    elif (nomor or lihat or ucap) and k['kurang']:
+        ucap.append(f"Masih kurang adegan {urut(k['kurang'])}.")
+    if lihat:
+        ucap.append('\nPerintah:\n' + TOLONG)
+    if ucap:
+        bilang('\n'.join(ucap))
+    print('klip', sorted(k['klip']), 'kurang', k['kurang'], 'rakit', rakit); return rakit
+
+
+def tutup(a):
+    """Tulis catatan akhir dan bersihkan balasan yang sudah dipakai."""
+    simpan({x: y for x, y in a.items() if x not in ('jadi', 'kurang', 'siap')}); shutil.rmtree(MASUK, ignore_errors=True)
+    if os.path.exists(KUNCI):
+        os.remove(KUNCI)
 
 
 # ------------------------------------------------------------ langkah 3: rakit
@@ -281,7 +395,8 @@ def rakit():
     a = baca(); token, cid = D.TG, D.chat_id()
     if not a or a['status'] != 'menunggu':
         print('Tidak ada yang dirakit.'); return
-    a['coba'] = a.get('coba', 0) + 1; a['status'] = 'gagal' if a['coba'] >= 3 else 'menunggu'; simpan(a)  # berhenti mencoba setelah 3 kali
+    a['coba'] = a.get('coba', 0) + 1; a['status'] = 'gagal' if a['coba'] >= 3 else 'menunggu'; simpan(a); os.path.exists(KUNCI) and os.remove(KUNCI)  # kalau gagal boleh dicoba lagi, paling banyak 3 kali
+    a = keadaan(a)
     v, klip, suara, buruk = a['naskah'], {}, {}, []; tmp = tempfile.mkdtemp()
     for k, fid in a['klip'].items():
         i = int(k); p = os.path.join(tmp, f'{i}.mp4')
@@ -296,7 +411,7 @@ def rakit():
     v.update(voice=D.VOICE, brand=D.BRAND, character=D.CHARACTER, mood=D.MOOD); os.makedirs(D.OUT, exist_ok=True)
     path = film.build(v, D.OUT, log=D.log, tts=D.fake_tts if D.MOCK else D.pick_tts(), pelukis=pelukis_klip(klip), suara_klip=suara)
     yt = D.yt_status(path, v, 1); D.tg_video(cid, path, f'🎬 {D.BRAND}\n' + (yt + '\n' if yt else '') + (f'Klip adegan {", ".join(map(str, sorted(buruk)))} rusak, jadi diisi animasi.\n' if buruk else '') + f"\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}")
-    a['status'] = 'selesai'; a['naskah'] = {'title': v['title'], 'scenes': [{k: s.get(k) for k in s if not k.startswith('_')} for s in v['scenes']]}; simpan(a)
+    a['status'] = 'selesai'; a['naskah'] = {'title': v['title'], 'scenes': [{k: s.get(k) for k in s if not k.startswith('_')} for s in v['scenes']]}; tutup(a)
     if not D.MOCK:
         with open(D.DONE, 'a', encoding='utf-8') as f:
             f.write(v['title'].strip() + '\n')
@@ -310,13 +425,13 @@ def contoh(n):
 if __name__ == '__main__':
     pilih = sys.argv[1] if len(sys.argv) > 1 else 'paket'
     try:
-        if pilih == 'cek':
-            siap = cek()
+        if pilih == 'terima':
+            siap = terima()
             if os.environ.get('GITHUB_OUTPUT'):
                 open(os.environ['GITHUB_OUTPUT'], 'a').write(f'rakit={"ya" if siap else "tidak"}\n')
         else:
             {'paket': paket, 'rakit': rakit}[pilih]()
     except Exception as e:
-        if pilih == 'cek':  # langkah ringan: jangan memuat mesin video, jangan mencetak isi galat
-            print('Cek gagal:', type(e).__name__); sys.exit(1)
-        D = mesin(); D.log('GAGAL:', D.err(e)); D.tg_text(D.chat_id(), f'❌ {D.BRAND}: {D.err(e)}'); sys.exit(1)  # tanpa jejak galat, supaya token tidak ikut tercetak
+        if pilih == 'terima':  # langkah ringan: jangan memuat mesin video, jangan mencetak isi galat
+            print('Terima gagal:', type(e).__name__); sys.exit(1)
+        D = mesin(); D.log('GAGAL:', D.err(e)); D.tg_text(D.chat_id(), f'❌ {D.BRAND}: {D.err(e)}' + ('\nKetik /jadi untuk mencoba merakit lagi.' if pilih == 'rakit' else '')); sys.exit(1)  # tanpa jejak galat, supaya token tidak ikut tercetak

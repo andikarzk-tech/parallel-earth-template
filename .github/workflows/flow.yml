@@ -5,13 +5,13 @@ on:
   # FLOW-CRON-START (diisi otomatis oleh PAPIBAKUL STUDIO)
   # FLOW-CRON-END
   workflow_dispatch:
+    inputs:
+      pesan:
+        description: 'Diisi otomatis oleh PAPIBAKUL STUDIO, biarkan kosong'
+        default: ''
 
 permissions:
   contents: write
-
-concurrency:
-  group: google-flow
-  cancel-in-progress: false
 
 jobs:
   klip:
@@ -28,19 +28,13 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Cek balasan Telegram
+      - name: Terima balasan Telegram
         id: cek
+        env:
+          PESAN: ${{ github.event.inputs.pesan }}
         run: |
           pip install -q requests
-          python flow.py cek
-
-      - name: Simpan catatan
-        run: |
-          git config user.name "video-bot"
-          git config user.email "bot@users.noreply.github.com"
-          [ -e flow ] && git add flow
-          git commit -q -m "catatan flow" || echo "tidak ada perubahan"
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done || true
+          python flow.py terima
 
       - name: Cache models and fonts
         if: steps.cek.outputs.rakit == 'ya'
@@ -78,7 +72,10 @@ jobs:
       - name: Simpan hasil
         if: always() && steps.cek.outputs.rakit == 'ya'
         run: |
-          for f in flow cartoon_done.txt; do [ -e "$f" ] && git add "$f"; done
+          git config user.name "video-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A flow
+          [ -e cartoon_done.txt ] && git add cartoon_done.txt
           git commit -q -m "video flow" || echo "tidak ada perubahan"
           for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done || true
 

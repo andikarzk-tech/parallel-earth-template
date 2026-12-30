@@ -15,6 +15,9 @@ on:
       mode:
         description: 'auto = harian (+ video panjang tiap Minggu), daily, compile, both'
         default: 'auto'
+      sumber:
+        description: 'Diisi otomatis oleh PAPIBAKUL STUDIO, biarkan kosong'
+        default: ''
 
 permissions:
   contents: write
@@ -74,13 +77,14 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           VIDEOS: ${{ github.event.inputs.videos }}
           MODE: ${{ github.event.inputs.mode || 'auto' }}
+          SUMBER: ${{ github.event.inputs.sumber }}
           PE_MODEL_DIR: ${{ github.workspace }}/models
           BHL_MODEL_DIR: ${{ github.workspace }}/models
           PE_FONT_DIR: ${{ github.workspace }}/fonts
         run: |
           git fetch -q origin main && git reset -q --hard origin/main
           TODAY=$(TZ=Asia/Jakarta date +%F)
-          if [ "${{ github.event_name }}" = "schedule" ] && ls configs/${TODAY}_*.json >/dev/null 2>&1; then
+          if { [ "${{ github.event_name }}" = "schedule" ] || [ "$SUMBER" = "schedule" ]; } && ls configs/${TODAY}_*.json >/dev/null 2>&1; then
             if [ "$(TZ=Asia/Jakarta date +%u)" = "7" ] && ! grep -q "^#week ${TODAY}" compiled.txt 2>/dev/null; then
               echo "Stok ${TODAY} ada, kompilasi mingguan belum: buat kompilasi."
               MODE=compile python run.py
@@ -96,7 +100,8 @@ jobs:
         run: |
           git config user.name "video-bot"
           git config user.email "bot@users.noreply.github.com"
-          for f in topics_done.txt cartoon_done.txt telegram_chat_id.txt compiled.txt configs flow; do [ -e "$f" ] && git add "$f"; done
+          git add -A flow 2>/dev/null || true
+          for f in topics_done.txt cartoon_done.txt telegram_chat_id.txt compiled.txt configs; do [ -e "$f" ] && git add "$f"; done
           git commit -m "update topics" || echo "nothing to commit"
           for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 10; done || true
 
