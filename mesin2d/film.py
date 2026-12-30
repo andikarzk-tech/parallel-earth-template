@@ -413,7 +413,8 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
 def tulisan(ctx, sc, gaya, wr, t, nama):
     """Nama channel, judul adegan, dan subtitel. Dipakai versi 2D dan 3D."""
     merek(ctx, gaya, nama)
-    judul_adegan(ctx, gaya, sc.get('caption'), wr, muncul=pantul((t - .08) / .3))
+    if t < sc.get('_judul', 1e9):  # di klip Google Flow judul hanya tampil sebentar, supaya tidak menutupi wajah
+        judul_adegan(ctx, gaya, sc.get('caption'), wr, muncul=pantul((t - .08) / .3) if t < sc.get('_judul', 1e9) - .2 else (sc['_judul'] - t) / .2)
     for g in sc['_grup']:
         if g[0][1] - .04 <= t < g[-1][2] + .05:
             subtitel(ctx, gaya, [k for k, _, _ in g], next((i for i, (_, a, b) in enumerate(g) if a <= t < b), len(g) - 1), wr); break

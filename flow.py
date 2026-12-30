@@ -85,7 +85,7 @@ def prompt_adegan(sc, i, gaya, ulang=0):
         p.append(f'Visible object: {BENDA[sc["prop"]]}.')
     if sc.get('fx') in SUASANA:
         p.append(f'Mood: {SUASANA[sc["fx"]]}.')
-    p.append(f'Camera: {KAMERA[(i + ulang) % len(KAMERA)]}. Keep the main character in the middle of the frame, with free space above the head.')
+    p.append(f'Camera: {KAMERA[(i + ulang) % len(KAMERA)]}. Keep the main character in the middle of the frame. Leave the top quarter of the frame empty: no faces or heads there, including other characters.')
     p.append('Nobody speaks: no dialogue, no voice-over, no singing, only soft ambient sound. No text, letters, subtitles, logos or watermarks.')
     return ' '.join(p)
 
@@ -258,6 +258,7 @@ def pelukis_klip(klip):
             if si not in klip:
                 return film.gambar(ctx, sc, si, t, gt, nama, awal)
             if si not in alir:
+                sc['_judul'] = 2.4
                 alir[si] = [buka(si, sc['_dur']), None]
             b = alir[si][0].stdout.read(W * H * 4)
             if len(b) == W * H * 4:
