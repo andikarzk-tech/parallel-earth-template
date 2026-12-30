@@ -2,6 +2,9 @@ name: Uji 3D (sementara, hanya di cabang uji)
 on:
   push:
     branches: [tiga]
+concurrency:
+  group: uji3d
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -35,11 +38,16 @@ jobs:
           import json
           v = json.load(open('mesin2d/contoh.json')); v['scenes'] = v['scenes'][2:3]; v['title'] = 'pendek'; json.dump(v, open('/tmp/p.json', 'w'))
           P
-          for k in 1 2 3 4; do echo "== KERJA=$k"; ( time KERJA=$k python mesin3d/film3d.py /tmp/p.json /tmp/o$k ) 2>&1 | grep -E "Panjang|gagal|real"; done
+          python - <<'P'
+          import json
+          v = json.load(open('/tmp/p.json')); C = v['character']
+          json.dump({'fps': 30, 'karakter': dict(C, bagian=[], kotak=0, motif='polos'), 'adegan': [dict(v['scenes'][0], dur=1, nf=24, t0=0, potong=[[0, 1, False]], mulut=[[1, .5, True]] * 24, _masuk=True, _baru=True)]}, open('/tmp/r.json', 'w'))
+          P
+          for k in 1 2 4; do echo "== KERJA=$k"; ( time DEBUG=pw:browser KERJA=$k timeout 100 node mesin3d/render.cjs /tmp/r.json > /tmp/k.bin ) 2>&1 | cut -c1-220 | tail -25; ls -la /tmp/k.bin; done
       - name: Video penuh
         env:
           BHL_MODEL_DIR: ${{ github.workspace }}/models
-        run: time python mesin3d/film3d.py mesin2d/contoh.json out
+        run: time timeout 900 python -u mesin3d/film3d.py mesin2d/contoh.json out
       - uses: actions/upload-artifact@v4
         if: always()
         with:

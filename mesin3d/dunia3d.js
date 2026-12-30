@@ -1,6 +1,6 @@
 // Latar 3D untuk 8 tempat, siang dan malam, ikut 4 gaya. Tokoh dianggap setinggi 150 satuan, berdiri di (0,0,0), menghadap +z.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from './node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 const { sin, cos, max, min, PI } = Math, DD = -180; // DD = letak dinding belakang
 const INK = '#2b2b29', KREM = '#f6f1e4';
 const campur = (a, b, k) => '#' + new THREE.Color().setStyle(a, THREE.LinearSRGBColorSpace).lerp(new THREE.Color().setStyle(b, THREE.LinearSRGBColorSpace), k).getHexString(THREE.LinearSRGBColorSpace);

@@ -1,6 +1,6 @@
-<!doctype html><meta charset="utf-8"><style>body{margin:0}</style><script src="./bagian.js"></script><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<!doctype html><meta charset="utf-8"><style>body{margin:0}</style><script src="./bagian.js"></script><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
 <script type="module">
-import * as THREE from 'three';import {RoomEnvironment} from './node_modules/three/examples/jsm/environments/RoomEnvironment.js';import {susun} from './adegan3d.js';
+import * as THREE from 'three';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';import {susun} from './adegan3d.js';
 const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.NeutralToneMapping;R.toneMappingExposure=.92;R.setSize(1080,1920);document.body.appendChild(R.domElement);const env=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
 const H=await(await fetch('/huruf.json')).json();for(const[n,f]of Object.entries(H)){const F=new FontFace(n,'url(./huruf/'+encodeURIComponent(f)+')');await F.load();document.fonts.add(F)}
 let P=null,A=null,kini=-1;window.mulai=r=>{P=r};
