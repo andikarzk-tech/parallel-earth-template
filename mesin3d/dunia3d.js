@@ -145,7 +145,7 @@ export function dunia(tempat = 'tamu', { gaya = 'mini', malam = false, seed = 7,
   // ---- cahaya
   const luar = tempat === 'taman' || tempat === 'jalan', S = new THREE.Group(); G.add(S);
   S.add(new THREE.HemisphereLight(malam ? '#d3d6ff' : '#ffffff', malam ? '#8d84b8' : luar ? '#e8f3dc' : '#fff1e4', malam ? (coret ? 2.1 : 1.5) : coret ? 2.3 : 1.7));
-  const d = new THREE.DirectionalLight(malam ? '#cfd6ff' : '#fff6e6', malam ? .95 : coret ? 1.5 : 1.75); d.position.set(-190, 420, 330); d.target.position.set(0, 40, -60); S.add(d.target); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.radius = 6; d.shadow.blurSamples = 14; d.shadow.bias = -.0005; Object.assign(d.shadow.camera, { left: -300, right: 300, top: 300, bottom: -260, near: 50, far: 1100 }); S.add(d);
+  const d = new THREE.DirectionalLight(malam ? '#cfd6ff' : '#fff6e6', malam ? .95 : coret ? 1.5 : 1.75); d.position.set(-130, 460, 270); d.target.position.set(0, 40, -60); S.add(d.target); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.radius = 6; d.shadow.blurSamples = 14; d.shadow.bias = -.0005; Object.assign(d.shadow.camera, { left: -300, right: 300, top: 300, bottom: -260, near: 50, far: 1100 }); S.add(d);
   if (malam) titikLampu.forEach(q => { const p = new THREE.PointLight('#ffca7a', coret ? 12000 : 21000, 340, 1.7); p.position.set(...q); S.add(p); });
   const isi = new THREE.DirectionalLight('#ffffff', malam ? .75 : .35); isi.position.set(120, 140, 400); S.add(isi); // cahaya muka tokoh
   G.userData = { latar, luar, malam, jauh, matahari: d, cahaya: S, lingkungan: malam ? .3 : .42, kabut: luar ? new THREE.Fog(malam ? '#3f3e78' : w('#d6edfb'), 900, 2300) : null };

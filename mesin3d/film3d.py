@@ -25,7 +25,7 @@ def pelukis(scenes, C, log=print):
     for sc in scenes:
         adegan.append(dict({k: sc.get(k) for k in KIRIM}, dur=sc['_dur'], nf=sc['_nf'], t0=t0, potong=[[float(a), float(b), bool(c)] for a, b, c in sc['_potong']],
                            mulut=[[round(float(a), 3), round(float(b), 3), bool(c)] for a, b, c in sc['_mulut']], _masuk=sc['_masuk'], _baru=sc['_baru'])); t0 += sc['_dur']
-    f = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False); json.dump({'fps': FPS, 'karakter': C, 'adegan': adegan}, f); f.close()
+    f = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False); json.dump({'fps': FPS, 'gerak': 1 if os.environ.get('GERAK') == '30' else 2, 'karakter': C, 'adegan': adegan}, f); f.close()
     p = subprocess.Popen(['node', os.path.join(SINI, 'render.cjs'), f.name], stdout=subprocess.PIPE); wr = rgb(C['baju']); jumlah = sum(a['nf'] for a in adegan); n = 0
 
     def lukis(ctx, sc, si, t, gt, nama, awal=None):

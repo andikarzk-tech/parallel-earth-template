@@ -30,24 +30,21 @@ jobs:
           [ -f models/kokoro-v1.0.onnx ] || wget -q -O models/kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
           [ -f models/voices-v1.0.bin ] || wget -q -O models/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
           npm install --prefix mesin3d --no-audit --no-fund --silent
-      - name: Kecepatan menurut jumlah jendela
+      - name: Kecepatan
         env:
           BHL_MODEL_DIR: ${{ github.workspace }}/models
         run: |
+          grep -m1 "model name" /proc/cpuinfo
           python - <<'P'
           import json
           v = json.load(open('mesin2d/contoh.json')); v['scenes'] = v['scenes'][2:3]; v['title'] = 'pendek'; json.dump(v, open('/tmp/p.json', 'w'))
           P
-          python - <<'P'
-          import json
-          v = json.load(open('/tmp/p.json')); C = v['character']
-          json.dump({'fps': 30, 'karakter': dict(C, bagian=[], kotak=0, motif='polos'), 'adegan': [dict(v['scenes'][0], dur=1, nf=24, t0=0, potong=[[0, 1, False]], mulut=[[1, .5, True]] * 24, _masuk=True, _baru=True)]}, open('/tmp/r.json', 'w'))
-          P
-          for k in 1 2 4; do echo "== KERJA=$k"; ( time DEBUG=pw:browser KERJA=$k timeout 100 node mesin3d/render.cjs /tmp/r.json > /tmp/k.bin ) 2>&1 | cut -c1-220 | tail -25; ls -la /tmp/k.bin; done
+          for g in 30 15; do for k in 2 4; do a=$(date +%s); GERAK=$g KERJA=$k timeout 400 python mesin3d/film3d.py /tmp/p.json /tmp/o$g$k | grep -E "Panjang|gagal"; echo "HASIL gerak=$g jendela=$k detik=$(( $(date +%s) - a ))"; done; done
       - name: Video penuh
         env:
           BHL_MODEL_DIR: ${{ github.workspace }}/models
-        run: time timeout 900 python -u mesin3d/film3d.py mesin2d/contoh.json out
+        run: |
+          a=$(date +%s); timeout 1500 python -u mesin3d/film3d.py mesin2d/contoh.json out; echo "HASIL penuh detik=$(( $(date +%s) - a ))"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
