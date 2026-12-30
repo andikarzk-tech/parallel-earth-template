@@ -5,7 +5,7 @@ Mesin video "What If" otomatis. Setiap hari GitHub Actions:
 2. membuat suara (Kokoro), visual 3D/motion graphic, dan musik,
 3. mengirim video MP4 + judul, deskripsi, hashtag ke Telegram.
 
-Dibuat lewat **Pabrik Mesin Video** (otomatis). Untuk pasang manual:
+Dibuat lewat **PAPIBAKUL STUDIO** (otomatis). Untuk pasang manual:
 
 ## Pengaturan manual
 1. Klik **Use this template**, buat repo **Public** (menit Actions gratis tanpa batas).

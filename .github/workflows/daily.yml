@@ -2,7 +2,7 @@ name: Daily Videos
 
 on:
   schedule:
-    # CRON-START (diatur otomatis oleh Pabrik Mesin; run cadangan dilewati jika stok hari itu sudah ada)
+    # CRON-START (diatur otomatis oleh PAPIBAKUL STUDIO; run cadangan dilewati jika stok hari itu sudah ada)
     - cron: '0 21 * * *'
     - cron: '24 22 * * *'
     - cron: '54 23 * * *'
