@@ -440,6 +440,25 @@ def buat_latar(sc, gaya, simpan):
     sc['_latar'] = simpan[k]
 
 
+def bacakan(scenes, tts, suara, cepat, log=print):
+    """Suara semua adegan. Kalau modelnya berganti di tengah (jatah habis), adegan awal dibacakan ulang supaya nadanya sama."""
+    versi = getattr(tts, 'versi', lambda: 0); hasil, model = [], []
+    for sc in scenes:
+        hasil.append(tts(str(sc['say']).strip(), suara, cepat)); model.append(versi())
+    h, m = list(hasil), list(model)
+    while any(x != m[-1] for x in m):
+        k = next(k for k, x in enumerate(m) if x != m[-1])
+        try:
+            h[k] = tts(str(scenes[k]['say']).strip(), suara, cepat); m[k] = versi()
+            if m[k] != m[-1]:  # berganti lagi: semuanya disamakan dengan model terbaru
+                h[-1] = tts(str(scenes[-1]['say']).strip(), suara, cepat); m[-1] = versi()
+        except RuntimeError as e:
+            log(f'Bacaan ulang gagal, memakai suara yang ada: {str(e)[:60]}'); return hasil
+    if m != model:
+        log('Model suara sempat berganti, adegan awal sudah dibacakan ulang')
+    return h
+
+
 def build(cfg, out_dir='out', log=print, tts=None, pelukis=None, suara_klip=None):
     """tts(teks, suara, kecepatan) -> float32 24 kHz. Bawaan: Kokoro (Inggris)."""
     os.makedirs(out_dir, exist_ok=True)
@@ -454,8 +473,9 @@ def build(cfg, out_dir='out', log=print, tts=None, pelukis=None, suara_klip=None
         tts = lambda x, v, s: np.asarray(k.create(x, voice=v, speed=s, lang='en-gb' if v.startswith('b') else 'en-us')[0], np.float32)
     suara = str(cfg.get('voice') or 'am_puck'); cepat = float(cfg.get('speed') or 1.05)
     log(f'{len(scenes)} adegan, suara {suara}, gaya {C["gaya"]}'); seg, simpan = [], {}
+    ucapan = bacakan(scenes, tts, suara, cepat, log)
     for si, sc in enumerate(scenes):
-        a = tts(str(sc['say']).strip(), suara, cepat); i = np.where(np.abs(a) > .01)[0]
+        a = ucapan[si]; i = np.where(np.abs(a) > .01)[0]
         a = a[max(0, i[0] - 480):i[-1] + 960] if len(i) else a
         depan, ekor = .22, (.3 if si < len(scenes) - 1 else .9)
         sc['_wt'] = selaraskan(sc['say'], a, depan); sc['_grup'] = kelompok(sc['_wt'])

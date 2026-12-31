@@ -116,4 +116,5 @@ def make_tts(key, forced_model='', log=print, session=None):
             state['i'] += 1
             log(f'Gemini TTS: model {model} gagal ({last}), mencoba model berikutnya')
         raise RuntimeError(f'Suara Gemini gagal ({last}). Kuota TTS gratis mungkin habis atau modelnya berubah.')
+    tts.versi = lambda: state['i']  # berubah kalau modelnya berganti
     return tts
