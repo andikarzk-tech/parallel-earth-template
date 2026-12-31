@@ -48,7 +48,17 @@ _P = CH.get('product') if isinstance(CH.get('product'), dict) else {}
 
 
 def _t(v, n):
-    return re.sub(r'[\r\n<>]+', ' ', str(v or '')).strip()[:n]
+    return _eja(re.sub(r'[\r\n<>]+', ' ', str(v or '')).strip()[:n])
+
+
+# Salah ketik yang sering muncul di isian produk. Dibetulkan di sini, karena Gemini suka menyalinnya apa adanya.
+EJAAN = {'kranjang': 'keranjang', 'krenjang': 'keranjang', 'kerangjang': 'keranjang', 'kunjngi': 'kunjungi', 'skarang': 'sekarang', 'chekout': 'checkout', 'cekout': 'checkout', 'gratiss': 'gratis', 'diskaun': 'diskon'}
+
+
+def _eja(x):
+    def ganti(m):
+        k = m.group(0); b = EJAAN.get(k.lower(), k); return b if b is k else b[0].upper() + b[1:] if k[0].isupper() else b
+    x = re.sub(r'[A-Za-z]+', ganti, x); return re.sub(r'\bRp\.? ?(?=\d)', 'Rp', x, flags=re.I)
 
 
 FOTO = [{'file': os.path.basename(str(q.get('file'))), 'potong': bool(q.get('potong'))} for q in (_P.get('photos') or [])[:3] if isinstance(q, dict) and q.get('file')]
@@ -217,6 +227,43 @@ def valid(v):
     return True
 
 
+SATUAN = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas']
+
+
+def terbilang(n):
+    if n < 12:
+        return SATUAN[n]
+    for batas, nama, satu in ((20, None, None), (100, None, None), (200, None, None), (1000, 'ratus', None), (2000, None, None), (10 ** 6, 'ribu', 1000), (10 ** 9, 'juta', 10 ** 6), (10 ** 12, 'miliar', 10 ** 9)):
+        if n < batas:
+            x = (SATUAN[n - 10] + ' belas' if batas == 20 else SATUAN[n // 10] + ' puluh ' + terbilang(n % 10) if batas == 100 else 'seratus ' + terbilang(n - 100) if batas == 200 else
+                 SATUAN[n // 100] + ' ratus ' + terbilang(n % 100) if batas == 1000 else 'seribu ' + terbilang(n - 1000) if batas == 2000 else terbilang(n // satu) + ' ' + nama + ' ' + terbilang(n % satu))
+            return x.strip()
+    return str(n)
+
+
+def ucapkan_rupiah(x):
+    """'Rp. 120.000' -> 'seratus dua puluh ribu rupiah', supaya dibaca benar dan subtitelnya tidak terpotong di titik."""
+    def ganti(m):
+        n = int(re.sub(r'\D', '', m.group(1))); d = m.group(2) or ''; kali = {'ribu': 1000, 'rb': 1000, 'k': 1000, 'juta': 10 ** 6, 'jt': 10 ** 6}.get((m.group(3) or '').lower(), 1); kali_n = n * kali + (int(d) * kali // 10 ** len(d) if d and kali > 1 else 0)
+        return terbilang(kali_n) + ' rupiah' if 0 < kali_n < 10 ** 12 else m.group(0)
+    x = re.sub(r'\bRp\.? ?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2})(?= ?(?:ribu|rb|k|juta|jt)\b)|,-|,00)?(?: ?(ribu|rb|k|juta|jt)\b)?', ganti, str(x), flags=re.I)
+    return re.sub(r'\brupiah rupiah\b', 'rupiah', x)
+
+
+def rapikan_ucapan(v):
+    """Naskah bahasa Indonesia: harga dibaca sebagai kata, salah ketik dibetulkan, ajakan tidak berhuruf besar di tengah kalimat."""
+    for s in v['scenes']:
+        x = _eja(str(s['say'])); c = PRODUCT['cta']
+        if c and c[0].isupper() and not (len(c) > 1 and c[1].isupper()):
+            x = re.sub(r'(?<=[a-z,] )' + re.escape(c.split()[0]) + r'\b', c.split()[0].lower(), x)
+        s['say'] = ucapkan_rupiah(x)
+        for k in ('caption', 'sign'):
+            s[k] = _eja(str(s.get(k) or ''))
+    for k in ('title', 'description'):
+        v[k] = _eja(str(v.get(k) or ''))
+    return v
+
+
 def product_text():
     p = PRODUCT
     lines = [f"- Name: {p['name'] or 'the product'}"]
@@ -308,6 +355,8 @@ def ask_gemini(n, avoid):
                     if not jadi:
                         tolak += 1; last = 'ad script contains claims that are not in the product facts'; log(f'{model}: naskah ditolak, ada janji yang tidak ada di data produk'); continue
                     vids = jadi
+                if vids and LANG == 'id':
+                    vids = [rapikan_ucapan(v) for v in vids]
                 if vids:
                     log(f'{model}: {len(vids)} videos')
                     return vids[:n]
