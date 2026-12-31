@@ -12,6 +12,21 @@ FOLDER = os.environ.get('PRODUK_DIR') or os.path.join(os.path.dirname(os.path.ab
 X, LEBAR, TINGGI = 800, 440, 600  # titik tengah dan ruang paling besar
 
 
+def _butuh_gelap(a):
+    """Benar kalau logonya hilang di papan putih: pinggirnya putih, dan bukan stiker penuh yang gambarnya ada di dalam."""
+    isi = a[..., 3] > 128; putih = isi & (a[..., :3].mean(axis=2) > 200)
+    if not isi.any():
+        return False
+    y, x = np.where(isi); penuh = isi.sum() / ((y.max() - y.min() + 1) * (x.max() - x.min() + 1))
+    if penuh > .6 and (isi & ~putih).sum() > .06 * isi.sum():
+        return False
+    t = max(2, round(max(isi.shape) * .012)); luar = np.pad(isi, t); inti = luar.copy()
+    for g in range(1, t + 1):
+        for sumbu in (0, 1):
+            inti &= np.roll(luar, g, sumbu) & np.roll(luar, -g, sumbu)
+    return bool(putih[isi & ~inti[t:-t, t:-t]].mean() > .4)
+
+
 def muat(produk, log=print, daftar=None):
     """[{s, w, h, potong, terang}] dari folder produk. Foto yang rusak dilewati."""
     from PIL import Image
@@ -19,7 +34,7 @@ def muat(produk, log=print, daftar=None):
     for q in (((produk or {}).get('photos') or [])[:3] if daftar is None else daftar):
         try:
             g = Image.open(os.path.join(FOLDER, os.path.basename(str(q['file'])))).convert('RGBA'); a = np.asarray(g).astype(np.float32); a[..., :3] *= a[..., 3:] / 255
-            isi = a[..., 3] > 128; terang = float((a[..., :3].mean(axis=2)[isi] > 200).mean()) > .6 if isi.any() else False  # logo putih butuh alas gelap
+            terang = _butuh_gelap(a)
             b = bytearray(np.ascontiguousarray(a[..., [2, 1, 0, 3]].round().astype(np.uint8)).tobytes())
             hasil.append({'s': cairo.ImageSurface.create_for_data(b, cairo.FORMAT_ARGB32, g.width, g.height), 'w': g.width, 'h': g.height, 'potong': bool(q.get('potong')), 'terang': terang, '_b': b})
         except Exception as e:
