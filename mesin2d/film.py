@@ -93,18 +93,16 @@ def selaraskan(say, a, lead):
     if len(frasa) < 2:
         return kasar
     j = jeda(a, SR // 100)
-    if len(j) < len(frasa) - 1:
-        return kasar
     # pilih jeda yang paling dekat dengan perkiraan akhir tiap frasa, berurutan
-    n, batas, sisa, idx = 0, [], list(j), 0
+    # kalau di sekitar koma tidak ada jeda (dibaca menyambung), frasanya digabung dengan yang berikutnya
+    n, batas, sisa, gabung, kini = 0, [], list(j), [], ''
     for f in frasa[:-1]:
-        n += len(f.split()); kira = kasar[min(n, len(kasar)) - 1][2] - lead
-        calon = [q for q in sisa]
-        if not calon:
-            return kasar
-        q = min(calon, key=lambda z: abs((z[0] + z[1]) / 2 - kira) - .6 * (z[1] - z[0]))
-        batas.append(q); sisa = [z for z in sisa if z[0] > q[0]]
-    out, m = [], 0.0
+        n += len(f.split()); kira = kasar[min(n, len(kasar)) - 1][2] - lead; kini += f
+        dekat = [z for z in sisa if abs((z[0] + z[1]) / 2 - kira) < max(.6, .14 * dur) and z[0] - (batas[-1][1] if batas else 0) >= .06 * len(kini.split())]
+        if dekat:
+            q = min(dekat, key=lambda z: abs((z[0] + z[1]) / 2 - kira) - .6 * (z[1] - z[0]))
+            batas.append(q); gabung.append(kini); kini = ''; sisa = [z for z in sisa if z[0] > q[0]]
+    frasa, out, m = gabung + [kini + frasa[-1]], [], 0.0
     for f, q in zip(frasa, batas + [(dur, dur)]):
         if q[0] - m < .06 * len(f.split()):
             return kasar

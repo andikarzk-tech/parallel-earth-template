@@ -164,6 +164,7 @@ THEME_PARTS = {
 - Structure: hook in the first 3 seconds (a relatable problem or a surprising question) -> the problem -> product reveal (say the product name) -> 2 or 3 benefits taken from the product facts -> a clear call to action.
 - The last scene narration ends with the call to action from the product facts (if none is given: "Check the link to learn more").
 - NEVER invent reviews, testimonials, statistics, prices, discounts, awards, guarantees, or medical, health or income claims. No "best in the world" claims. No competitor names.
+- Do not say "guaranteed" / "dijamin" or any similar promise. If a fact has an obvious spelling mistake, write it correctly.
 - A price may appear in "sign" only if it is in the product facts. Keep it fun and honest; show the product through props, signs and reactions.
 - "description": 1-2 sentences about the product + the call to action.""",
     },
@@ -254,12 +255,42 @@ def build_prompt(n, cats, avoid):
             .replace('{AVOID}', '; '.join(avoid[-60:]) or 'none'))
 
 
+# Janji yang tidak ada di data produk tidak boleh lolos ke iklan, walaupun Gemini melanggar aturannya.
+JANJI = re.compile(r'\b(garansi|bergaransi|jaminan|diskon|promo|gratis|cashback|terlaris|terbaik|nomor satu|no\.? ?1|testimoni|discount|warranty|guarantee|best ?sell\w*|money back|free (?:shipping|gift|delivery)|\d+ ?(?:%|persen|percent) off)\b', re.I)
+
+
+def _halus(x):
+    x = re.sub(r'\s*\b(di ?jamin|guaranteed(?: to)?)\b[ ,]*', ' ', str(x or ''), flags=re.I).strip(); x = re.sub(r'\s+([,.!?])', r'\1', x)
+    return x[:1].upper() + x[1:]
+
+
+def jujur(v, paksa=False):
+    """Iklan: buang kata "dijamin", tolak janji karangan. paksa: adegannya dibuang, bukan videonya. Hasil: True kalau boleh dipakai."""
+    fakta = product_text().lower(); melanggar = lambda x: any(m.group(0).lower() not in fakta for m in JANJI.finditer(str(x or '')))
+    if not re.search(r'di ?jamin|guaranteed', fakta):
+        for o, ks in [(v, ('title', 'description'))] + [(s, ('say', 'caption', 'sign')) for s in v['scenes']]:
+            for k in ks:
+                if re.search(r'di ?jamin|guaranteed', str(o.get(k) or ''), re.I):
+                    o[k] = _halus(o[k])
+    buruk = [s for s in v['scenes'] if any(melanggar(s.get(k)) for k in ('say', 'caption', 'sign'))]
+    if not buruk and not melanggar(v['title']) and not melanggar(v.get('description')):
+        return True
+    if not paksa or len(v['scenes']) - len(buruk) < 3:
+        return False
+    v['scenes'] = [s for s in v['scenes'] if s not in buruk]
+    if melanggar(v['title']):
+        v['title'] = PRODUCT['name']
+    if melanggar(v.get('description')):
+        v['description'] = ' '.join(x for x in (PRODUCT['name'] + '.', PRODUCT['cta']) if x)
+    return True
+
+
 def ask_gemini(n, avoid):
     cats = random.sample(CATS, min(n, len(CATS)))
     while len(cats) < n:
         cats.append(random.choice(CATS))
     prompt = build_prompt(n, cats, avoid)
-    last = None
+    last, tolak = None, 0
     models = pick_models()
     log('Gemini models to try:', models[:4])
     for putaran, model in [(p, m) for p in range(3) for m in models[:6]]:  # server sibuk: pindah model dulu, baru ulangi dari awal
@@ -272,6 +303,11 @@ def ask_gemini(n, avoid):
                 r.raise_for_status()
                 txt = r.json()['candidates'][0]['content']['parts'][0]['text']
                 vids = [v for v in json.loads(re.search(r'\{.*\}', txt, re.S).group(0)).get('videos', []) if valid(v)]
+                if THEME == 'ad' and vids:
+                    jadi = [v for v in vids if jujur(v, tolak >= 2)]
+                    if not jadi:
+                        tolak += 1; last = 'ad script contains claims that are not in the product facts'; log(f'{model}: naskah ditolak, ada janji yang tidak ada di data produk'); continue
+                    vids = jadi
                 if vids:
                     log(f'{model}: {len(vids)} videos')
                     return vids[:n]

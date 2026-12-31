@@ -44,6 +44,9 @@ def pilih(scenes, boleh=True):
             s['prop'] = 'none'
         if str(s.get('action')).lower() in ('sleep', 'type', 'fall', 'walk', 'run', 'sit'):
             s['action'] = 'point' if i % 2 == 0 else 'talk'
+    if len({str(s.get('setting') or '').replace(' at night', '').strip() for s in scenes}) == 1 and len(ada) < len(scenes):
+        for s in ada:  # semua adegan di satu tempat: produknya dikenalkan di toko, supaya gambarnya berganti
+            s['setting'] = 'shop' if 'shop' not in str(s.get('setting')) else 'living room'
     return ada
 
 
