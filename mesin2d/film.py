@@ -18,13 +18,14 @@ if SINI not in sys.path:
     sys.path.insert(0, SINI)
 
 import boneka
+import produk
 from bagian import putar, uraikan
 from figur import ACTIONS, EXPRESSIONS, INK, WHITE, garis, karakter, poli, rapikan, rgb
 from latar import (H, LANTAI, W, Pena, barang, campur, judul_adegan, latar, merek, pilih_tempat, subtitel)
 
 FPS, SR = 30, 24000
 PROPS = ('none', 'alarm', 'phone', 'wallet', 'coffee', 'laptop', 'food', 'money', 'clock', 'bed')
-OTHERS = ('none', 'boss', 'friend', 'mom', 'cat')
+OTHERS = ('none', 'boss', 'friend', 'mom', 'cat', 'product')
 FXS = ('none', 'impact', 'speed', 'sparkle', 'rain', 'idea', 'hearts', 'stars', 'fire')
 MODEL_DIR = os.environ.get('BHL_MODEL_DIR', 'models')
 LUFS = -14.0
@@ -316,7 +317,7 @@ def kamera(sc, t):
 
 def rancang(sc, si, C):
     d = sc['_dur']; dua = sc['other'] != 'none'; benda = sc['prop'] in ('food', 'laptop', 'alarm') and sc['action'] not in ('type', 'sleep')
-    sc['_C'], sc['_T'] = C, teman(C, sc['other']) if dua else None
+    sc['_C'], sc['_T'] = C, teman(C, sc['other']) if dua and sc['other'] != 'product' else None
     sc['_sk'] = (530 if dua else 680) / tinggi_tokoh(C)
     sc['_x'] = 285 if dua else 420 if benda else 540 if sc['prop'] != 'clock' else 440
     if sc['action'] == 'sleep':
@@ -387,6 +388,7 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
         muncul = pantul((t - .15) / .35) if sc['_baru'] else 1
         if muncul > .02:
             karakter(ctx, 800 + (1 - min(1, muncul)) * 420, LANTAI, 530 / tinggi_tokoh(T) * kecil, T, ex, 0, gt + 1.3, a, balik=True)
+    produk.gambar(ctx, sc, gaya, wr, t)  # di sini supaya ikut gerak kamera dan berada di belakang tangan tokoh
     papan, tidur = sc.get('sign') or '', sc['action'] == 'sleep'; alas = LANTAI - (150 if tidur else 0)
     if tidur:
         p.kotak(110, alas - 270, 60, 400, '#854f0b', 18); p.kotak(165, alas - 118, 270, 130, '#ffffff', 50); p.L.gambar(); masuk = 1; p = Pena(ctx, gaya, sc['_malam'])
@@ -406,12 +408,14 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
                 q = LANTAI - tm - 120; p.L.tali(garis(a + i * 22, q, a + i * 22 + 4, q - 60, 14 * math.sin(t * 3 + i), 0), campur(p.w('#ffffff'), WHITE, .5), 7, False)
     efek(p, sc['fx'], x, yk, r, t, True, si + 1); p.L.gambar()
     ctx.restore()
-    tulisan(ctx, sc, gaya, wr, t, nama)
+    tulisan(ctx, sc, gaya, wr, t, nama, foto=False)
     ctx.restore()
 
 
-def tulisan(ctx, sc, gaya, wr, t, nama):
-    """Nama channel, judul adegan, dan subtitel. Dipakai versi 2D dan 3D."""
+def tulisan(ctx, sc, gaya, wr, t, nama, foto=True):
+    """Foto produk, nama channel, judul adegan, dan subtitel. Dipakai versi 2D, 3D, dan klip Google Flow."""
+    if foto:
+        produk.gambar(ctx, sc, gaya, wr, t, kecil='_judul' in sc)
     merek(ctx, gaya, nama)
     if t < sc.get('_judul', 1e9):  # di klip Google Flow judul hanya tampil sebentar, supaya tidak menutupi wajah
         judul_adegan(ctx, gaya, sc.get('caption'), wr, muncul=pantul((t - .08) / .3) if t < sc.get('_judul', 1e9) - .2 else (sc['_judul'] - t) / .2)
@@ -466,7 +470,7 @@ def build(cfg, out_dir='out', log=print, tts=None, pelukis=None, suara_klip=None
     scenes = [s for s in cfg.get('scenes', []) if isinstance(s, dict) and re.search(r'\w', str(s.get('say') or ''))]
     if not scenes:
         raise ValueError('naskah tidak punya adegan')
-    siapkan(scenes); C = rapikan(cfg.get('character')); merk = str(cfg.get('brand') or 'My Channel')
+    produk.pasang(scenes, cfg.get('product'), log); siapkan(scenes); C = rapikan(cfg.get('character')); merk = str(cfg.get('brand') or 'My Channel')
     if tts is None:
         from kokoro_onnx import Kokoro
         k = Kokoro(os.path.join(MODEL_DIR, 'kokoro-v1.0.onnx'), os.path.join(MODEL_DIR, 'voices-v1.0.bin'))

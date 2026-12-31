@@ -51,7 +51,8 @@ def _t(v, n):
     return re.sub(r'[\r\n<>]+', ' ', str(v or '')).strip()[:n]
 
 
-PRODUCT = {'name': _t(_P.get('name'), 80), 'about': _t(_P.get('about'), 300),
+FOTO = [{'file': os.path.basename(str(q.get('file'))), 'potong': bool(q.get('potong'))} for q in (_P.get('photos') or [])[:3] if isinstance(q, dict) and q.get('file')]
+PRODUCT = {'photos': FOTO, 'name': _t(_P.get('name'), 80), 'about': _t(_P.get('about'), 300),
            'benefits': [_t(b, 100) for b in (_P.get('benefits') or [])[:5] if _t(b, 100)],
            'audience': _t(_P.get('audience'), 120), 'price': _t(_P.get('price'), 40), 'cta': _t(_P.get('cta'), 80)}
 AD_ANGLES = ['a relatable daily problem and the product as the fix', 'the single strongest benefit, shown in action',
@@ -235,6 +236,11 @@ def build_prompt(n, cats, avoid):
     part = THEME_PARTS[THEME]
     pr = PROMPT.replace('{INTRO}', part['intro']).replace('{TOPICS}', part['topics']).replace('{RULES}', part['rules'])
     pr = pr.replace('{PRODUCT}', product_text() if THEME == 'ad' else '')
+    if THEME == 'ad' and FOTO:  # foto asli produk berdiri di samping tokoh
+        pr = pr.replace('one of none, boss, friend, mom, cat.', 'one of none, boss, friend, mom, cat, product.') + (
+            '\nPRODUCT PHOTO: "other": "product" shows the REAL product photo standing next to the host. Use it in the reveal scene and in every scene after it, '
+            'including the last scene. In those scenes use "prop": "none", "sign": "" and an action such as point, talk, celebrate, dance, jump or shrug. '
+            'Never use it before the reveal.')
     if LANG == 'id':
         pr = (pr.replace('Global English audience.', 'Indonesian audience.')
                 .replace('write the video in English even if the facts are in another language', 'write the video in Indonesian even if the facts are in another language')
@@ -348,14 +354,14 @@ def main():
         vids = ask_gemini(N, done_titles())
     tts_real = None if MOCK else pick_tts()
     for i, v in enumerate(vids, 1):
-        v.update(voice=VOICE, brand=BRAND, character=CHARACTER, mood=MOOD)
+        v.update(voice=VOICE, brand=BRAND, character=CHARACTER, mood=MOOD, product=PRODUCT if THEME == 'ad' else None)
         log(f'--- Video {i}/{len(vids)}: {v["title"]}')
         path = engine.build(v, OUT, log=log, tts=fake_tts if MOCK else (tts_real or None))
         yt = yt_status(path, v, i)
         cap = f"🎬 {BRAND} {i}/{len(vids)}\n" + (yt + "\n" if yt else "") + f"\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}"
         tg_video(cid, path, cap)
         if not MOCK:
-            clean = {k: val for k, val in v.items() if not k.startswith('_') and k not in ('character', 'brand', 'mood')}
+            clean = {k: val for k, val in v.items() if not k.startswith('_') and k not in ('character', 'brand', 'mood', 'product')}
             clean['scenes'] = [{k: val for k, val in s.items() if not k.startswith('_')} for s in v['scenes']]
             json.dump(clean, open(os.path.join(CONF_DIR, f'{today}_c{i}.json'), 'w'), indent=1, ensure_ascii=False)
             with open(DONE, 'a', encoding='utf-8') as f:

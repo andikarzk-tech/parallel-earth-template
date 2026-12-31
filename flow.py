@@ -81,7 +81,8 @@ def prompt_adegan(sc, i, gaya, ulang=0):
     p = [f'Vertical 9:16, one continuous 8-second shot. Style: {GAYA.get(gaya, GAYA["mainan"])}.',
          'The main character is exactly the one in the attached reference image: same face, colours, proportions and clothes, redrawn in this style.' if i == 0 else
          'The attached references show the main character: the sheet and a finished shot from the same film. Match the finished shot exactly: same face, hair, clothes, colours, proportions and rendering style. Only the action, place and camera change.']
-    if bersih(sc.get('shot'), 260) and not TULISAN.search(sc['shot']):  # bidikan yang meminta tulisan akan memunculkan huruf rusak di klip
+    produk = sc.get('other') == 'product'  # foto asli produk ditempel mesin di kanan, supaya bentuk dan labelnya tidak diubah AI
+    if bersih(sc.get('shot'), 260) and not produk and not TULISAN.search(sc['shot']):  # bidikan yang meminta tulisan akan memunculkan huruf rusak di klip
         p.append('What happens: ' + bersih(sc['shot'], 260).rstrip('.') + '.')
     p.append(f'Place: {tempat}{", at night with warm lamps" if malam else ", bright daylight"}. The main character looks {WAJAH.get(sc.get("expression"), "happy")} and {GERAK.get(sc.get("action"), GERAK["idle"])}.')
     if sc.get('other') in LAIN:
@@ -90,7 +91,9 @@ def prompt_adegan(sc, i, gaya, ulang=0):
         p.append(f'Visible object: {BENDA[sc["prop"]]}.')
     if sc.get('fx') in SUASANA:
         p.append(f'Mood: {SUASANA[sc["fx"]]}.')
-    p.append(f'Camera: {KAMERA[(i + ulang) % len(KAMERA)]}. Keep the main character in the middle of the frame. Leave the top quarter of the frame empty: no faces or heads there, including other characters.')
+    if produk:
+        p.append('The main character stands in the left third of the frame, facing slightly right and presenting the empty space beside it. The right half of the frame stays completely empty: only plain floor and background, no objects, no product, no other characters.')
+    p.append(f'Camera: {"medium-wide shot, static camera" if produk else KAMERA[(i + ulang) % len(KAMERA)]}. {"" if produk else "Keep the main character in the middle of the frame. "}Leave the top quarter of the frame empty: no faces or heads there, including other characters.')
     p.append('Nobody speaks: no dialogue, no voice-over, no singing, only soft ambient sound. No text, letters, subtitles, logos or watermarks.')
     return ' '.join(p)
 
@@ -125,6 +128,7 @@ def baca():
 def teks_adegan(a, i):
     s = a['naskah']['scenes'][i]
     acuan = '' if i == 0 else '\n<b>Pakai 2 acuan:</b> gambar tokoh dan hasil klip adegan 1.\n'
+    acuan += '\n<b>Sisi kanan memang dikosongkan:</b> foto produkmu ditempel mesin di situ.\n' if s.get('other') == 'product' else ''
     return (f'<b>Adegan {i + 1} dari {len(a["naskah"]["scenes"])}</b>\nNarasi: <i>{html.escape(str(s["say"]))}</i>\n{acuan}\n<pre>{html.escape(a["prompt"][i])}</pre>\n'
             f'Balas pesan ini dengan klipnya.')
 
@@ -167,6 +171,9 @@ def paket():
         print('Paket hari ini sudah dikirim.'); return
     w = sekarang(); n = jumlah_klip(D.CH); gaya = str((D.CH.get('flow') or {}).get('gaya') or 'mainan'); v = naskah(D, n) if not D.MOCK else contoh(n)
     v['scenes'] = v['scenes'] if len(v['scenes']) <= n else v['scenes'][:n - 1] + v['scenes'][-1:]  # kalau kelebihan, penutup cerita tetap ikut
+    sys.path.insert(0, os.path.join(ROOT, 'mesin2d'))
+    import produk
+    produk.pilih(v['scenes'], bool(D.THEME == 'ad' and D.PRODUCT['photos']))
     a = {'status': 'menunggu', 'tanggal': str(sekarang().date()), 'naskah': v, 'prompt': [prompt_adegan(s, i, gaya) for i, s in enumerate(v['scenes'])], 'gaya': gaya, 'ulang': 0,
          'pesan': {}, 'klip': {}, 'offset': 0, 'coba': 0, 'batas': (w.replace(hour=22, minute=0) if w.hour < 16 else (w + datetime.timedelta(days=1)).replace(hour=12, minute=0)).strftime('%Y-%m-%dT%H:%M')}
     shutil.rmtree(MASUK, ignore_errors=True)
@@ -408,7 +415,7 @@ def rakit():
                     suara[i] = x / m
         except Exception as e:
             print('klip', i + 1, 'gagal:', D.scrub(type(e).__name__)); klip.pop(i, None); buruk.append(i + 1)
-    v.update(voice=D.VOICE, brand=D.BRAND, character=D.CHARACTER, mood=D.MOOD); os.makedirs(D.OUT, exist_ok=True)
+    v.update(voice=D.VOICE, brand=D.BRAND, character=D.CHARACTER, mood=D.MOOD, product=D.PRODUCT if D.THEME == 'ad' else None); os.makedirs(D.OUT, exist_ok=True)
     path = film.build(v, D.OUT, log=D.log, tts=D.fake_tts if D.MOCK else D.pick_tts(), pelukis=pelukis_klip(klip), suara_klip=suara)
     yt = D.yt_status(path, v, 1); D.tg_video(cid, path, f'🎬 {D.BRAND}\n' + (yt + '\n' if yt else '') + (f'Klip adegan {", ".join(map(str, sorted(buruk)))} rusak, jadi diisi animasi.\n' if buruk else '') + f"\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}")
     a['status'] = 'selesai'; a['naskah'] = {'title': v['title'], 'scenes': [{k: s.get(k) for k in s if not k.startswith('_')} for s in v['scenes']]}; tutup(a)
