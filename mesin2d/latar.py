@@ -303,7 +303,8 @@ def subtitel(ctx, gaya, kata, aktif, warna, y=1500):
         ctx.set_source_rgb(*((campur(warna, INK, .1) if gaya != 'datar' else (1, .82, .25)) if i == aktif else dasar)); ctx.fill(); x += l + sp
 
 
-def merek(ctx, gaya, nama, y=150):
-    huruf(ctx, gaya, 40 if gaya == 'coret' else 32); e = ctx.text_extents(nama); w = e[2] + 52
-    rrect(ctx, W / 2 - w / 2, y - 32, w, 58, 29 if gaya in ('mini', 'coret') else 6); ctx.set_source_rgba(*INK, .72); ctx.fill()
-    ctx.move_to(W / 2 - e[2] / 2 - e[0], y + 10); ctx.set_source_rgb(*WHITE); ctx.show_text(nama)
+def merek(ctx, gaya, nama, y=150, logo=False):
+    """logo: sisakan ruang di kiri untuk logo kecil. Mengembalikan lebar lencananya."""
+    huruf(ctx, gaya, 40 if gaya == 'coret' else 32); e = ctx.text_extents(nama); g = 62 if logo else 0; w = e[2] + 52 + g; t = 76 if logo else 58
+    rrect(ctx, W / 2 - w / 2, y - 3 - t / 2, w, t, t / 2 if gaya in ('mini', 'coret') else 6); ctx.set_source_rgba(*INK, .72); ctx.fill()
+    ctx.move_to(W / 2 - e[2] / 2 - e[0] + g / 2, y + 10); ctx.set_source_rgb(*WHITE); ctx.show_text(nama); return w

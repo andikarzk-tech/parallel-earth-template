@@ -128,7 +128,7 @@ def baca():
 def teks_adegan(a, i):
     s = a['naskah']['scenes'][i]
     acuan = '' if i == 0 else '\n<b>Pakai 2 acuan:</b> gambar tokoh dan hasil klip adegan 1.\n'
-    acuan += '\n<b>Sisi kanan memang dikosongkan:</b> foto produkmu ditempel mesin di situ.\n' if s.get('other') == 'product' else ''
+    acuan += '\n<b>Sisi kanan memang dikosongkan:</b> foto atau logomu ditempel mesin di situ.\n' if s.get('other') == 'product' else ''
     return (f'<b>Adegan {i + 1} dari {len(a["naskah"]["scenes"])}</b>\nNarasi: <i>{html.escape(str(s["say"]))}</i>\n{acuan}\n<pre>{html.escape(a["prompt"][i])}</pre>\n'
             f'Balas pesan ini dengan klipnya.')
 
@@ -173,7 +173,7 @@ def paket():
     v['scenes'] = v['scenes'] if len(v['scenes']) <= n else v['scenes'][:n - 1] + v['scenes'][-1:]  # kalau kelebihan, penutup cerita tetap ikut
     sys.path.insert(0, os.path.join(ROOT, 'mesin2d'))
     import produk
-    produk.pilih(v['scenes'], bool(D.THEME == 'ad' and D.PRODUCT['photos']))
+    produk.pilih(v['scenes'], bool(D.THEME == 'ad' and (D.PRODUCT['photos'] or D.PRODUCT['logo'])), D.JASA)
     a = {'status': 'menunggu', 'tanggal': str(sekarang().date()), 'naskah': v, 'prompt': [prompt_adegan(s, i, gaya) for i, s in enumerate(v['scenes'])], 'gaya': gaya, 'ulang': 0,
          'pesan': {}, 'klip': {}, 'offset': 0, 'coba': 0, 'batas': (w.replace(hour=22, minute=0) if w.hour < 16 else (w + datetime.timedelta(days=1)).replace(hour=12, minute=0)).strftime('%Y-%m-%dT%H:%M')}
     shutil.rmtree(MASUK, ignore_errors=True)

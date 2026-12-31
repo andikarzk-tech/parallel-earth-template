@@ -62,7 +62,10 @@ def _eja(x):
 
 
 FOTO = [{'file': os.path.basename(str(q.get('file'))), 'potong': bool(q.get('potong'))} for q in (_P.get('photos') or [])[:3] if isinstance(q, dict) and q.get('file')]
-PRODUCT = {'photos': FOTO, 'name': _t(_P.get('name'), 80), 'about': _t(_P.get('about'), 300),
+LOGO = _P.get('logo') if isinstance(_P.get('logo'), dict) and _P['logo'].get('file') else None
+LOGO = {'file': os.path.basename(str(LOGO['file'])), 'potong': bool(LOGO.get('potong'))} if LOGO else None
+JASA = _P.get('kind') == 'jasa'
+PRODUCT = {'photos': FOTO, 'logo': LOGO, 'kind': 'jasa' if JASA else 'barang', 'name': _t(_P.get('name'), 80), 'about': _t(_P.get('about'), 300),
            'benefits': [_t(b, 100) for b in (_P.get('benefits') or [])[:5] if _t(b, 100)],
            'audience': _t(_P.get('audience'), 120), 'price': _t(_P.get('price'), 40), 'cta': _t(_P.get('cta'), 80)}
 AD_ANGLES = ['a relatable daily problem and the product as the fix', 'the single strongest benefit, shown in action',
@@ -267,6 +270,8 @@ def rapikan_ucapan(v):
 def product_text():
     p = PRODUCT
     lines = [f"- Name: {p['name'] or 'the product'}"]
+    if JASA:
+        lines.append('- Type: a SERVICE business. Nothing is shipped or put in a cart; the customer contacts or books the business.')
     if p['about']:
         lines.append(f"- What it is: {p['about']}")
     if p['benefits']:
@@ -284,9 +289,13 @@ def build_prompt(n, cats, avoid):
     part = THEME_PARTS[THEME]
     pr = PROMPT.replace('{INTRO}', part['intro']).replace('{TOPICS}', part['topics']).replace('{RULES}', part['rules'])
     pr = pr.replace('{PRODUCT}', product_text() if THEME == 'ad' else '')
-    if THEME == 'ad' and FOTO:  # foto asli produk berdiri di samping tokoh
+    if THEME == 'ad' and JASA:
+        pr = pr.replace('You write short product ad videos', 'You write short ad videos for a service business').replace('ad videos for the SAME product', 'ad videos for the SAME service').replace(
+            'product reveal (say the product name)', 'service reveal (say the service name and what it does)').replace('The host is the friendly presenter of the product.', 'The host is the friendly presenter of the service.')
+        pr += '\nSERVICE AD: show the customer problem first, then how the service helps. Say "service", never "product". Do not invent working hours, areas, response times, certificates or years of experience.'
+    if THEME == 'ad' and (FOTO or LOGO):  # foto asli produk atau logo usaha berdiri di samping tokoh
         pr = pr.replace('one of none, boss, friend, mom, cat.', 'one of none, boss, friend, mom, cat, product.') + (
-            '\nPRODUCT PHOTO: "other": "product" shows the REAL product photo standing next to the host. Use it in the reveal scene and in every scene after it, '
+            '\nPRODUCT PHOTO: "other": "product" shows ' + ('the REAL business logo' + (' and real photos of the work' if FOTO else '') if JASA or not FOTO else 'the REAL product photo') + ' standing next to the host. Use it in the reveal scene and in every scene after it, '
             'including the last scene. In those scenes use "prop": "none", "sign": "" and an action such as point, talk, celebrate, dance, jump or shrug. '
             'Never use it before the reveal.')
     if LANG == 'id':

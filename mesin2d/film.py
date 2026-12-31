@@ -414,7 +414,9 @@ def tulisan(ctx, sc, gaya, wr, t, nama, foto=True):
     """Foto produk, nama channel, judul adegan, dan subtitel. Dipakai versi 2D, 3D, dan klip Google Flow."""
     if foto:
         produk.gambar(ctx, sc, gaya, wr, t, kecil='_judul' in sc)
-    merek(ctx, gaya, nama)
+    lebar = merek(ctx, gaya, nama, logo=bool(sc.get('_logo')))
+    if sc.get('_logo'):
+        produk.lencana(ctx, sc['_logo'], W / 2 - lebar / 2 + 38, 147, 60)
     if t < sc.get('_judul', 1e9):  # di klip Google Flow judul hanya tampil sebentar, supaya tidak menutupi wajah
         judul_adegan(ctx, gaya, sc.get('caption'), wr, muncul=pantul((t - .08) / .3) if t < sc.get('_judul', 1e9) - .2 else (sc['_judul'] - t) / .2)
     for g in sc['_grup']:
