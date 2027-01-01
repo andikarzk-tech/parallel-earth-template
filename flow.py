@@ -416,7 +416,7 @@ def rakit():
                     suara[i] = x / m
         except Exception as e:
             print('klip', i + 1, 'gagal:', D.scrub(type(e).__name__)); klip.pop(i, None); buruk.append(i + 1)
-    v.update(voice=D.VOICE, brand=D.BRAND, character=D.CHARACTER, mood=D.MOOD, product=D.PRODUCT if D.THEME == 'ad' else None); os.makedirs(D.OUT, exist_ok=True)
+    v.update(voice=D.VOICE, brand=D.BRAND, character=D.CHARACTER, mood=D.MOOD, product=D.PRODUCT if D.THEME == 'ad' else None); [q.update(huruf_asli=D.THEME == 'belajar') for q in v['scenes']]; os.makedirs(D.OUT, exist_ok=True)
     path = film.build(v, D.OUT, log=D.log, tts=D.fake_tts if D.MOCK else D.pick_tts(), pelukis=pelukis_klip(klip), suara_klip=suara)
     yt = D.yt_status(path, v, 1); D.tg_video(cid, path, f'🎬 {D.BRAND}\n' + (yt + '\n' if yt else '') + (f'Klip adegan {", ".join(map(str, sorted(buruk)))} rusak, jadi diisi animasi.\n' if buruk else '') + f"\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}")
     a['status'] = 'selesai'; a['naskah'] = {'title': v['title'], 'scenes': [{k: s.get(k) for k in s if not k.startswith('_')} for s in v['scenes']]}; tutup(a)

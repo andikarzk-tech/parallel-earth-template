@@ -55,12 +55,12 @@ def tags_from(hashtags, brand):
     return list(dict.fromkeys(tags + [brand]))[:15]
 
 
-def upload(path, title, desc, tags, slot, lang='en', category='22', log=print):
+def upload(path, title, desc, tags, slot, lang='en', category='22', log=print, anak=False):
     when_utc, when_wib = publish_time(slot)
     body = {'snippet': {'title': title[:100], 'description': desc[:4900], 'tags': tags, 'categoryId': str(category),
                         'defaultLanguage': lang, 'defaultAudioLanguage': lang},
             'status': {'privacyStatus': 'private', 'publishAt': when_utc.strftime('%Y-%m-%dT%H:%M:%S.000Z'),
-                       'selfDeclaredMadeForKids': False, 'embeddable': True}}
+                       'selfDeclaredMadeForKids': bool(anak), 'embeddable': True}}
     size = os.path.getsize(path)
     last = None
     for attempt in range(3):
@@ -96,12 +96,13 @@ def short(path, v, idx, brand, ch, lang, log=print):
     title = str(v.get('title') or brand).strip()
     if '#shorts' not in title.lower() and len(title) < 90:
         title += ' #shorts'
-    parts = [str(v.get('description') or '').strip(), str(ch.get('cta_comment') or '').strip(),
-             str(ch.get('subscribe_line') or '').strip(), str(v.get('hashtags') or '').strip()]
+    anak = ch.get('theme') == 'belajar' and ch.get('level') == 'anak'  # aturan YouTube: video untuk anak wajib ditandai, dan anak tidak diajak berkomentar
+    parts = [str(v.get('description') or '').strip(), '' if anak else str(ch.get('cta_comment') or '').strip(),
+             '' if anak else str(ch.get('subscribe_line') or '').strip(), str(v.get('hashtags') or '').strip()]
     desc = '\n\n'.join(p for p in parts if p)
     sl = slots()
     return upload(path, title, desc, tags_from(v.get('hashtags', ''), brand), sl[(idx - 1) % len(sl)],
-                  lang=lang, category=str(ch.get('youtube_category') or '22'), log=log)
+                  lang=lang, category=str(ch.get('youtube_category') or ('27' if ch.get('theme') == 'belajar' else '22')), log=log, anak=anak)
 
 
 def status_line(path, v, idx, brand, ch, lang, log=print):

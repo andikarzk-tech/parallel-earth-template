@@ -39,7 +39,7 @@ function meja(gaya, malam, l, t, d) { const { G, kotak, tabung } = alat({ gaya, 
 
 function papanTulis(teks, gaya, l, t) {
   const A = alat({ gaya }), k = document.createElement('canvas'); k.width = 1024; k.height = Math.round(1024 * t / l); const c = k.getContext('2d'); c.fillStyle = '#fffdf0'; c.fillRect(0, 0, k.width, k.height); c.fillStyle = '#2b2b29'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  let u = k.height * .5, b = []; const pecah = () => { c.font = `${u}px "${HURUF[gaya]}"`; b = []; let n = ''; String(teks).toUpperCase().split(/\s+/).forEach(q => { if (n && c.measureText(n + ' ' + q).width > k.width * .84) { b.push(n); n = q; } else n = (n + ' ' + q).trim(); }); b.push(n); };
+  let u = k.height * .5, b = []; const pecah = () => { c.font = `${u}px "${HURUF[gaya]}"`; b = []; let n = ''; String(teks).split(/\s+/).forEach(q => { if (n && c.measureText(n + ' ' + q).width > k.width * .84) { b.push(n); n = q; } else n = (n + ' ' + q).trim(); }); b.push(n); };
   for (pecah(); (b.length * u * 1.1 > k.height * .86 || b.some(q => c.measureText(q).width > k.width * .84)) && u > 30; pecah()) u *= .92;
   b.forEach((q, i) => c.fillText(q, k.width / 2, k.height / 2 + (i - (b.length - 1) / 2) * u * 1.08 + u * .04)); const p = new THREE.CanvasTexture(k); p.colorSpace = THREE.SRGBColorSpace; p.anisotropy = 8;
   const g = new THREE.Group(), m = A.kotak(0, -t / 2, 0, l, t, 1.6, '#fffdf0', .8); g.add(m); const f = new THREE.Mesh(new THREE.PlaneGeometry(l - 2, t - 2), new THREE.MeshBasicMaterial({ map: p })); f.position.z = 1; g.add(f); return g;

@@ -6,6 +6,7 @@ YT_COMPILE_SLOT (default 20:00). Videos are uploaded private + scheduled (publis
 import os, json, re, time, random, traceback, glob, subprocess, datetime
 import requests
 import engine
+import hasil
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -540,6 +541,13 @@ def yt_short(path, cfg, idx):
     return yt_upload(path, title, desc, tags_from(rapi_tagar(cfg.get('hashtags'))), slot)
 
 
+def rahasia(t):
+    for k in ('GEMINI_API_KEY', 'PIXABAY_API_KEY', 'CF_API_TOKEN', 'CF_ACCOUNT_ID', 'YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN', 'TELEGRAM_BOT_TOKEN'):
+        v = os.environ.get(k, '').strip()
+        t = t.replace(v, '***') if v else t
+    return t
+
+
 def tg_send(cid, path, cfg, idx, yt=None):
     cap = (f"🎬 Video {idx}/{N}\n\n<b>{cfg.get('yt_title') or cfg.get('title')}</b>\n\n{cfg.get('description', '')}\n\n{rapi_tagar(cfg.get('hashtags'))}\n\n{FOOTAGE}")
     if yt and yt[0]:
@@ -571,6 +579,8 @@ def tg_send(cid, path, cfg, idx, yt=None):
 
 
 def tg_text(cid, text):
+    if hasil.aktif(_CH):
+        return
     if TG and cid:
         requests.post(f'https://api.telegram.org/bot{TG}/sendMessage', timeout=60, data={'chat_id': cid, 'text': text[:4000]})
 
@@ -641,13 +651,18 @@ def daily_run(cid):
                 except Exception as e:
                     traceback.print_exc()
                     yt = ('', str(e)[:300])
-            if TG and cid:
+            if hasil.aktif(_CH):
+                kabar = '' if not yt else f'Dijadwalkan di YouTube {yt[1]:%d %b %H:%M} WIB. https://youtu.be/{yt[0]}' if yt[0] else f'Upload YouTube gagal: {yt[1]}'
+                hasil.simpan(path, cfg.get('yt_title') or cfg.get('title'), f"{cfg.get('description', '')}\n\n{rapi_tagar(cfg.get('hashtags'))}", kabar, log=log)
+            elif TG and cid:
                 tg_send(cid, path, cfg, i, yt)
             if not MOCK:
                 time.sleep(8)
         except Exception as e:
             traceback.print_exc()
             tg_text(cid, f'⚠️ Video {i} gagal dibuat: {str(e)[:300]}')
+            if hasil.aktif(_CH):
+                hasil.catat(rahasia(f'Video {i} gagal dibuat. {hasil.jelas(str(e)[:300])}'))
     if made and not MOCK:
         with open(os.path.join(CONF_DIR, 'learning_log.txt'), 'a', encoding='utf-8') as f:
             f.write(f'\n=== {WIB:%Y-%m-%d} ===\n{report}\nToday genes: ' + json.dumps([c.get('genes') for c in made]) + '\n')
@@ -725,7 +740,9 @@ def compile_run(cid):
         except Exception as e:
             traceback.print_exc()
             yt = ('', str(e)[:300])
-    if TG and cid:
+    if hasil.aktif(_CH):
+        hasil.simpan(wide, title, desc, '' if not yt else f'Dijadwalkan di YouTube {yt[1]:%d %b %H:%M} WIB. https://youtu.be/{yt[0]}' if yt[0] else f'Upload YouTube gagal: {yt[1]}', log=log)
+    elif TG and cid:
         send = wide
         if os.path.getsize(wide) > 48 * 1024 * 1024:
             send = wide[:-4] + '_tg.mp4'
@@ -827,4 +844,9 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except (Exception, SystemExit) as e:
+        if hasil.aktif(_CH) and not (isinstance(e, SystemExit) and hasil.baca()['pesan']):  # penyebab yang lebih rinci sudah dicatat per video
+            hasil.catat(rahasia(hasil.jelas(f'{type(e).__name__}: {str(e)[:300]}')))
+        raise

@@ -508,7 +508,7 @@ def kertas_teks(L, C, teks, x, y, w, h, tepi):
     L.isi(lambda k: rrect(k, x, y, w, h, 2.5), (1, .99, .94))
     uk = h * .46
     while True:
-        huruf(c, C['gaya'], uk); b = baris(c, str(teks).upper(), w - 2 * tepi)
+        huruf(c, C['gaya'], uk); b = baris(c, str(teks), w - 2 * tepi)
         if (len(b) * uk * 1.12 < h - 4 and max(c.text_extents(q)[2] for q in b) <= w - 2 * tepi) or uk < 4:
             break
         uk *= .92

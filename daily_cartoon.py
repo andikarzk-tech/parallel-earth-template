@@ -16,6 +16,7 @@ import requests
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, 'mesin2d'))
 import film  # noqa: E402
+import hasil  # noqa: E402
 
 engine = film  # pembuat video; daftar ekspresi, benda, dan gerak selalu dari film
 
@@ -26,10 +27,12 @@ except Exception:
 BRAND = (os.environ.get('CHANNEL_NAME') or CH.get('brand') or 'My Channel').strip()
 NICHE = str(CH.get('niche') or 'relatable everyday life').strip()
 CATS = [str(c) for c in (CH.get('categories') or [NICHE])]
-THEMES = ('humor', 'edu', 'ad', 'story')
+THEMES = ('humor', 'edu', 'belajar', 'ad', 'story')
 THEME = str(CH.get('theme') or 'humor').lower()
 if THEME not in THEMES:
     THEME = 'humor'
+TINGKAT = CH.get('level') if CH.get('level') in ('anak', 'remaja', 'umum') else 'umum'  # hanya untuk tema belajar
+ANAK = THEME == 'belajar' and TINGKAT == 'anak'
 try:
     DURATION = max(20, min(90, int(CH.get('duration') or 30)))
 except (TypeError, ValueError):
@@ -168,6 +171,19 @@ THEME_PARTS = {
 - Every scene gives ONE concrete, accurate fact or step in plain words. Only light humor. Facts must be correct; say "could" or "might" when unsure. No medical, legal or financial advice.
 - Last scene = a one-line takeaway plus a question to the viewer.""",
     },
+    'belajar': {
+        'intro': 'You write daily mini-lessons (YouTube Shorts / Instagram Reels) for "{BRAND}", a channel that teaches: {NICHE}.\n' + _HOST +
+                 '\nThe host is a patient, cheerful teacher talking to the learner ("you").\nLEARNER: {TINGKAT}',
+        'topics': 'Write {N} NEW lessons. Lesson number k MUST teach ONE small thing from the k-th unit below, and must be understandable without seeing any other lesson.\nUnits: {CATS}',
+        'rules': _LEN + """
+- The learner must be able to DO or EXPLAIN one new thing after the video. Teach exactly one idea, not a list of facts.
+- Order: (1) hook: a small problem or question the learner cannot answer yet; (2) the idea in one plain sentence; (3) one concrete everyday example worked out step by step;
+  (4) one common mistake and how to avoid it; (5) a quick quiz question; (6) LAST scene: the quiz answer with the short reason.
+- Everything must be correct. Solve every calculation, translation and the quiz yourself before writing. Only teach things that are in standard textbooks. If you are not sure, choose another topic.
+- Use "sign" in 2 to 4 scenes for the key word, formula, example or quiz ("7 x 8 = 56"). In those scenes "prop" is "none" and the action is point, talk or idle. The narration must say what is on the sign.
+- Explain every difficult word the first time it is used. No medical, legal or financial advice. Never make fun of the learner.
+- "title": what the learner will be able to do, no clickbait.""",
+    },
     'ad': {
         'intro': 'You write short product ad videos (YouTube Shorts / Reels / TikTok) for the brand "{BRAND}".\n'
                  'PRODUCT FACTS (use ONLY these facts, never invent any, and write the video in English even if the facts are in another language):\n{PRODUCT}\n' + _HOST +
@@ -191,6 +207,11 @@ THEME_PARTS = {
 - Family-friendly. End with something that makes people comment (a question, a cliffhanger, or a sweet payoff).""",
     },
 }
+
+
+PELAJAR = {'anak': 'primary school children, 7 to 12 years old. Very short sentences, familiar words, examples from play, food, family and school.',
+           'remaja': 'teenagers in middle or high school, 13 to 18 years old. Clear and quick, examples from school and daily life.',
+           'umum': 'adult beginners who are new to the subject. Practical examples from daily life and work.'}
 
 
 def done_titles():
@@ -298,6 +319,10 @@ def build_prompt(n, cats, avoid):
             '\nPRODUCT PHOTO: "other": "product" shows ' + ('the REAL business logo' + (' and real photos of the work' if FOTO else '') if JASA or not FOTO else 'the REAL product photo') + ' standing next to the host. Use it in the reveal scene and in every scene after it, '
             'including the last scene. In those scenes use "prop": "none", "sign": "" and an action such as point, talk, celebrate, dance, jump or shrug. '
             'Never use it before the reveal.')
+    if THEME == 'belajar':
+        pr = pr.replace('{TINGKAT}', PELAJAR[TINGKAT]).replace('"title": under 60 chars, curiosity + relatable.', '"title": under 60 chars.')
+        if ANAK:  # video khusus anak di YouTube tidak punya kolom komentar
+            pr = pr.replace('"description": 1-2 sentences + a question for the comments.', '"description": 1-2 sentences about what the child learns. Never ask children to comment, subscribe, follow or buy.')
     if LANG == 'id':
         pr = (pr.replace('Global English audience.', 'Indonesian audience.')
                 .replace('write the video in English even if the facts are in another language', 'write the video in Indonesian even if the facts are in another language')
@@ -343,6 +368,9 @@ def jujur(v, paksa=False):
 
 def ask_gemini(n, avoid):
     cats = random.sample(CATS, min(n, len(CATS)))
+    if THEME == 'belajar':  # materinya berurutan, dari dasar ke lanjut
+        mulai = sum(1 for l in open(DONE, encoding='utf-8') if l.strip()) if os.path.exists(DONE) else 0
+        cats = [CATS[(mulai + i) % len(CATS)] for i in range(n)]
     while len(cats) < n:
         cats.append(random.choice(CATS))
     prompt = build_prompt(n, cats, avoid)
@@ -392,6 +420,8 @@ def chat_id():
 
 
 def tg_text(cid, text):
+    if hasil.aktif(CH):
+        return hasil.catat(scrub(text))
     if TG and cid:
         try:
             requests.post(f'{TG_API}/bot{TG}/sendMessage', timeout=30,
@@ -400,7 +430,9 @@ def tg_text(cid, text):
             log('telegram gagal:', type(e).__name__)
 
 
-def tg_video(cid, path, caption):
+def tg_video(cid, path, caption, v=None, yt=''):
+    if hasil.aktif(CH) and v:
+        return hasil.simpan(path, scrub(v['title']), scrub(f"{v.get('description', '')}\n\n{v.get('hashtags', '')}"), scrub(yt), log=log)
     if not (TG and cid):
         return
     try:
@@ -449,11 +481,13 @@ def main():
     tts_real = None if MOCK else pick_tts()
     for i, v in enumerate(vids, 1):
         v.update(voice=VOICE, brand=BRAND, character=CHARACTER, mood=MOOD, product=PRODUCT if THEME == 'ad' else None)
+        for s in v['scenes']:
+            s['huruf_asli'] = THEME == 'belajar'
         log(f'--- Video {i}/{len(vids)}: {v["title"]}')
         path = engine.build(v, OUT, log=log, tts=fake_tts if MOCK else (tts_real or None))
         yt = yt_status(path, v, i)
         cap = f"🎬 {BRAND} {i}/{len(vids)}\n" + (yt + "\n" if yt else "") + f"\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}"
-        tg_video(cid, path, cap)
+        tg_video(cid, path, cap, v, yt)
         if not MOCK:
             clean = {k: val for k, val in v.items() if not k.startswith('_') and k not in ('character', 'brand', 'mood', 'product')}
             clean['scenes'] = [{k: val for k, val in s.items() if not k.startswith('_')} for s in v['scenes']]
@@ -467,5 +501,5 @@ if __name__ == '__main__':
         main()
     except Exception as e:
         log('FAILED:', err(e))
-        tg_text(chat_id(), f'❌ {BRAND} gagal: {err(e)}')
+        tg_text(chat_id(), f'❌ {BRAND} gagal: {err(e)}' if not hasil.aktif(CH) else hasil.jelas(err(e)))
         raise

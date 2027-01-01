@@ -430,6 +430,8 @@ def siapkan(scenes):
         for k, boleh, bawaan in (('expression', EXPRESSIONS, 'happy'), ('prop', PROPS, 'none'), ('action', ACTIONS, 'idle'), ('other', OTHERS, 'none'), ('fx', FXS, 'none'), ('other_expression', EXPRESSIONS, 'smug')):
             v = str(sc.get(k) or bawaan).lower().strip(); sc[k] = v if v in boleh else bawaan
         sc['sign'] = re.sub(r'\s+', ' ', str(sc.get('sign') or '')).strip()[:40] if sc['prop'] == 'none' and sc['action'] not in ('sleep', 'fall') else ''
+        if not sc.get('huruf_asli'):  # pelajaran memakai huruf besar kecil seperti ditulis, misalnya "der Hund"
+            sc['sign'] = sc['sign'].upper()
         if sc['prop'] == 'bed':
             sc['action'] = 'sleep'
         if sc['action'] == 'sleep':

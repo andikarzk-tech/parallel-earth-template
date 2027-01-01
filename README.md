@@ -3,7 +3,7 @@
 Mesin video "What If" otomatis. Setiap hari GitHub Actions:
 1. meminta Gemini (gratis) menulis naskah dengan topik baru,
 2. membuat suara (Kokoro), visual 3D/motion graphic, dan musik,
-3. mengirim video MP4 + judul, deskripsi, hashtag ke Telegram.
+3. mengirim video MP4 + judul, deskripsi, hashtag ke Telegram, atau menyimpannya di rilis repo ini.
 
 Dibuat lewat **PAPIBAKUL STUDIO** (otomatis). Untuk pasang manual:
 
@@ -18,6 +18,7 @@ Dibuat lewat **PAPIBAKUL STUDIO** (otomatis). Untuk pasang manual:
    - `GEMINI_API_KEY` (aistudio.google.com)
    - `TELEGRAM_BOT_TOKEN` (@BotFather; kirim /start ke botmu)
    - `TELEGRAM_CHAT_ID`
+     Tanpa Telegram: isi `"kirim": "proyek"` di `channel.json`. Videonya masuk ke **Releases**, daftarnya ke `hasil.json`, dan tampil di halaman Proyek PAPIBAKUL STUDIO.
    - opsional: `PIXABAY_API_KEY`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`
 4. Tab Actions > Daily Videos > Run workflow.
 
@@ -47,7 +48,7 @@ Kode gambarnya ada di `mesin2d/`. Huruf di `mesin2d/huruf` berlisensi SIL Open F
 ## Tema dan durasi (animasi 2D)
 
 ```json
-"theme": "humor",        // humor | edu | ad | story
+"theme": "humor",        // humor | edu | belajar | ad | story
 "duration": 30,          // detik: 20 sampai 90
 "product": {             // hanya untuk theme "ad"
   "name": "Kopi Gayo 250g", "about": "biji kopi arabika sangrai medium",
@@ -55,7 +56,7 @@ Kode gambarnya ada di `mesin2d/`. Huruf di `mesin2d/huruf` berlisensi SIL Open F
   "price": "Rp75.000", "cta": "Klik link di bio"
 }
 ```
-- `humor`: relatable dan lucu (bawaan). `edu`: fakta dan penjelasan. `story`: cerita pendek beralur. `ad`: iklan produk.
+- `humor`: relatable dan lucu (bawaan). `edu`: fakta dan penjelasan. `belajar`: pelajaran singkat dengan contoh dan kuis, isi juga `"level"`: `anak`, `remaja`, atau `umum`. `story`: cerita pendek beralur. `ad`: iklan produk.
 - Iklan memakai hanya fakta dari `product`. Naskah dilarang membuat ulasan, angka, diskon, atau klaim kesehatan yang tidak ada di sana.
 - Video makin panjang, makin lama render di GitHub Actions.
 
