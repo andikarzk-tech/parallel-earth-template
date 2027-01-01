@@ -46,6 +46,7 @@ def rapikan(c):
     o['kotak'] = min(1, max(0, float(c.get('kotak') or 0))) if str(c.get('kotak') or 0).replace('.', '', 1).isdigit() else 0
     o['motif'] = c.get('motif') if c.get('motif') in MOTIF else 'polos'
     v = str(c.get('warna_motif') or ''); o['warna_motif'] = v if len(v) == 7 and v[0] == '#' and all(x in '0123456789abcdefABCDEF' for x in v[1:]) else '#ffffff'
+    o['warna_asli'] = bool(c.get('warna_asli'))  # pemeran tetap berwarna di gaya coret, supaya semut tidak menjadi putih
     o['bagian'] = rapikan_bagian(c.get('bagian'))
     o['gambar'] = boneka.rapikan_gambar(c.get('gambar'))
     if o['gambar']:  # karakter dari gambar unggahan: ukuran mengikuti gambarnya
@@ -371,7 +372,7 @@ def karakter(ctx, x, lantai, skala, C, expr='happy', buka=0.0, t=0.0, aksi='idle
     leg = tb * .75
     sh, hy = -leg - tb, -leg - tb - h * .82
     coret, hewan = C['gaya'] == 'coret', C['tokoh'] != 'orang'
-    kulit, celana = (WHITE, WHITE) if coret else (rgb(C['kulit']), rgb(C['celana']))
+    kulit, celana = (WHITE, WHITE) if coret and not C.get('warna_asli') else (rgb(C['kulit']), rgb(C['celana']))
     baju, helai = rgb(C['baju']), rgb(C['helai'])
     p = pose(aksi, t, (h, tb, w, leg, sh, hy))
     pegang = bawa in ('phone', 'coffee', 'wallet', 'money') and aksi in ('idle', 'talk', 'sit', 'walk', 'shrug', 'point')
@@ -381,7 +382,7 @@ def karakter(ctx, x, lantai, skala, C, expr='happy', buka=0.0, t=0.0, aksi='idle
         p['kiri'], p['kanan'], p['depan'] = (-max(w, 27) - 21, sh + tb * .66), (max(w, 27) + 21, sh + tb * .66), True
     ctx.save(); ctx.translate(x, lantai); ctx.scale(-skala if balik else skala, skala); ctx.translate(p['geser'], p['y'])
     L = Lapis(ctx, C['garis'], C['gaya'] == 'kertas')
-    BG = uraikan(C.get('bagian') or [], C['kulit'] if not coret else '#ffffff')
+    BG = uraikan(C.get('bagian') or [], C['kulit'] if not coret or C.get('warna_asli') else '#ffffff')
     ub, uk, ut = (w, tb, w * .74, w), (h, h, h, h), (w, w, w, w)
     tengah = -(leg + tb / 2)
     def pasang(di, lapis, x, y, u, sisi=False):

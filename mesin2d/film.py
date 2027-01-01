@@ -21,7 +21,7 @@ import boneka
 import produk
 from bagian import putar, uraikan
 from figur import ACTIONS, EXPRESSIONS, INK, WHITE, garis, karakter, poli, rapikan, rgb
-from latar import (DATAR, H, LANTAI, PH, PW, SK, VH, VW, W, X0, Y0, Pena, barang, campur, judul_adegan, latar, merek, pilih_tempat, subtitel)
+from latar import (DATAR, H, LANTAI, PH, PW, SK, VH, VW, W, X0, Y0, Pena, barang, campur, judul_adegan, latar, merek, papan_nama, pilih_tempat, subtitel)
 
 FPS, SR = 30, 24000
 PROPS = ('none', 'alarm', 'phone', 'wallet', 'coffee', 'laptop', 'food', 'money', 'clock', 'bed')
@@ -210,6 +210,14 @@ def setel_volume(masuk, keluar, target=LUFS, log=print):
 
 
 # ------------------------------------------------------------ adegan
+PEMERAN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pemeran.json'), encoding='utf-8'))
+
+
+def rupa_pemeran(k, C):
+    """Tokoh cerita (semut, raksasa, putri) dengan gaya gambar yang sama dengan tokoh utamanya."""
+    return rapikan(dict(PEMERAN[k]['rupa'], gaya=C['gaya'], garis=C['garis'], warna_asli=True))
+
+
 def teman(C, siapa):
     """Tokoh kedua: segaya dengan tokoh utama, tapi beda orang dan beda warna."""
     if C.get('gambar'):  # teman tetap tokoh bawaan, karena gambarnya hanya untuk tokoh utama
@@ -315,8 +323,14 @@ def kamera(sc, t):
 
 def rancang(sc, si, C):
     d = sc['_dur']; dua = sc['other'] != 'none'; benda = sc['prop'] in ('food', 'laptop', 'alarm') and sc['action'] not in ('type', 'sleep')
-    sc['_C'], sc['_T'] = C, teman(C, sc['other']) if dua and sc['other'] != 'product' else None
-    sc['_sk'] = (530 if dua else 680) / tinggi_tokoh(C)
+    sc['_wr'] = rgb(C['baju']); sc['_T'] = None; sc['_bs'] = 1; sc['_bo'] = .74 if sc['other'] == 'cat' and 'star' not in sc else 1
+    if dua and sc['other'] != 'product':
+        p = PEMERAN.get(sc['other']) if sc['_cerita'] else None; sc['_T'] = rupa_pemeran(sc['other'], C) if p else teman(C, sc['other'])
+        sc['_bo'] = p['besar'] if p else .74 if sc['other'] == 'cat' else 1
+    if sc['star'] != 'host':
+        sc['_bs'] = PEMERAN[sc['star']]['besar'] if dua else min(1.06, max(.84, PEMERAN[sc['star']]['besar'])); C = rupa_pemeran(sc['star'], C)
+    sc['_C'] = C
+    sc['_sk'] = (530 if dua else 680) / tinggi_tokoh(C) * sc['_bs']
     sc['_x'] = 285 if dua else 420 if benda else 540 if sc['prop'] != 'clock' else 440
     if sc['action'] == 'sleep':
         sc['_sk'] = min(sc['_sk'] * .8, 620 / (C['tinggi'] * 1.75 + C['kepala'] * 1.82)); sc['_x'] = 540 + sc['_sk'] * (C['tinggi'] * 1.75 + C['kepala'] * .82) / 2
@@ -342,8 +356,27 @@ def rancang(sc, si, C):
     sc['_potong'] = pot
 
 
+def tandai_nama(scenes, cast):
+    """Nama tokoh cerita muncul sebentar di atas kepalanya saat ia pertama kali tampil."""
+    sudah = set()
+    for sc in scenes:
+        sc['_nama'] = []
+        for k, x, C, s in ((sc['star'], sc['_x'], sc['_C'], sc['_sk']), (sc['other'], 800, sc['_T'], 0)):
+            if k in cast and k not in sudah and C and sc['action'] not in ('walk', 'run', 'fall', 'sleep', 'jump'):
+                s = s or 530 / tinggi_tokoh(C) * sc['_bo']; sudah.add(k); sc['_nama'].append((x, LANTAI - s * tinggi_tokoh(C) - 34, cast[k]))
+
+
+def label_nama(ctx, sc, gaya, wr, t):
+    a = min(1, t / .25, (min(2.6, sc['_dur']) - t) / .25)
+    if a <= 0 or not sc.get('_nama'):
+        return
+    z, cx, cy = kamera(sc, t); sw, sh = VW / z, VH / z; ox, oy = min(max(cx - sw / 2, X0), X0 + VW - sw), min(max(cy - sh / 2, Y0), Y0 + VH - sh)
+    for x, y, n in sc['_nama']:
+        ctx.save(); ctx.translate((x - ox) * SK * z, (y - oy) * SK * z); ctx.scale(SK, SK); papan_nama(ctx, gaya, n, wr, a); ctx.restore()
+
+
 def gambar(ctx, sc, si, t, gt, nama, awal=None):
-    C, gaya, wr = sc['_C'], sc['_C']['gaya'], rgb(sc['_C']['baju']); d = sc['_dur']
+    C, gaya, wr = sc['_C'], sc['_C']['gaya'], sc['_wr']; d = sc['_dur']
     z, cx, cy = kamera(sc, t); gx = gy = 0
     if sc['fx'] == 'impact' and t < .7:
         q = (1 - t / .7) * 16; gx, gy = q * math.sin(t * 70), q * math.cos(t * 83)
@@ -379,12 +412,12 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
     if sc['fx'] == 'speed' and arah < 0:
         ctx.restore()
     meja_ada = sc['prop'] in ('food', 'laptop', 'alarm') and sc['action'] not in ('type', 'sleep')
-    for xx, rr in ([] if sc['action'] == 'sleep' else [(x, r if not C.get('gambar') else C['lebar'] * 1.5 * sc['_sk'])]) + ([(800, r * .95)] if sc['_T'] else []):
+    for xx, rr in ([] if sc['action'] == 'sleep' else [(x, r if not C.get('gambar') else C['lebar'] * 1.5 * sc['_sk'])]) + ([(800, r * .95 if not sc['_cerita'] else sc['_T']['kepala'] * 530 / tinggi_tokoh(sc['_T']) * sc['_bo'])] if sc['_T'] else []):
         ctx.save(); ctx.translate(xx, LANTAI); ctx.scale(1, .15); ctx.arc(0, 0, rr * .95, 0, 6.29); ctx.restore(); ctx.set_source_rgba(0, 0, 0, .14); ctx.fill()
     m = sc['_mulut'][min(len(sc['_mulut']) - 1, int(t * FPS))]
     masuk = .86 + .14 * pantul(t / .3) if t < .3 and not sc['_masuk'] else 1
     if sc['_T']:
-        T = sc['_T']; kecil = .74 if sc['other'] == 'cat' else 1; ex = sc['other_expression']
+        T = sc['_T']; kecil = sc['_bo']; ex = sc['other_expression']
         a = {'confused': 'shrug', 'angry': 'point', 'happy': 'idle', 'shock': 'idle', 'panic': 'shiver'}.get(ex, 'idle') if sc['other'] != 'cat' else 'idle'
         muncul = pantul((t - .15) / .35) if sc['_baru'] else 1
         if muncul > .02:
@@ -394,7 +427,7 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
     if tidur:
         p.kotak(110, alas - 270, 60, 400, '#854f0b', 18); p.kotak(165, alas - 118, 270, 130, '#ffffff', 50); p.L.gambar(); masuk = 1; p = Pena(ctx, gaya, sc['_malam'])
     karakter(ctx, x, alas, sc['_sk'] * masuk, C, sc['expression'], 0, t if sc['action'] == 'fall' else gt, 'idle' if papan and aksi not in ('jump', 'shiver') else aksi, balik=arah < 0,
-             bawa=sc['prop'], mulut=None if tidur or sc['_lain'] else m, papan=papan, kasur=False)
+             bawa=sc['prop'], mulut=None if tidur or sc['_lain'] or sc['_diam'] else m, papan=papan, kasur=False)
     p = Pena(ctx, gaya, sc['_malam'])
     if tidur:  # selimut dan sisi kasur di depan tokoh
         k = 6 * math.sin(gt * 2); ki = x - sc['_sk'] * C['tinggi'] * 1.45; tb = sc['_sk'] * C['kepala'] * .95
@@ -422,15 +455,17 @@ def tulisan(ctx, sc, gaya, wr, t, nama, foto=True):
         produk.lencana(ctx, sc['_logo'], lx, ly, 60)
     if t < sc.get('_judul', 1e9):  # di klip Google Flow judul hanya tampil sebentar, supaya tidak menutupi wajah
         judul_adegan(ctx, gaya, sc.get('caption'), wr, muncul=pantul((t - .08) / .3) if t < sc.get('_judul', 1e9) - .2 else (sc['_judul'] - t) / .2)
+    label_nama(ctx, sc, gaya, wr, t)
     for g in sc['_grup']:
         if g[0][1] - .04 <= t < g[-1][2] + .05:
             subtitel(ctx, gaya, [k for k, _, _ in g], next((i for i, (_, a, b) in enumerate(g) if a <= t < b), len(g) - 1), wr); break
 
 
-def siapkan(scenes):
-    lalu, tm = None, 'none'
+def siapkan(scenes, pemeran=()):
+    """pemeran = kunci tokoh cerita yang dipakai naskah ini. Kosong untuk tema lain."""
+    lalu, tm = None, ('none', 'host')
     for si, sc in enumerate(scenes):
-        for k, boleh, bawaan in (('expression', EXPRESSIONS, 'happy'), ('prop', PROPS, 'none'), ('action', ACTIONS, 'idle'), ('other', OTHERS, 'none'), ('fx', FXS, 'none'), ('other_expression', EXPRESSIONS, 'smug')):
+        for k, boleh, bawaan in (('expression', EXPRESSIONS, 'happy'), ('prop', PROPS, 'none'), ('action', ACTIONS, 'idle'), ('other', OTHERS + tuple(pemeran), 'none'), ('star', ('host',) + tuple(pemeran), 'host'), ('fx', FXS, 'none'), ('other_expression', EXPRESSIONS, 'smug')):
             v = str(sc.get(k) or bawaan).lower().strip(); sc[k] = v if v in boleh else bawaan
         sc['sign'] = re.sub(r'\s+', ' ', str(sc.get('sign') or '')).strip()[:40] if sc['prop'] == 'none' and sc['action'] not in ('sleep', 'fall') else ''
         if not sc.get('huruf_asli'):  # pelajaran memakai huruf besar kecil seperti ditulis, misalnya "der Hund"
@@ -439,7 +474,7 @@ def siapkan(scenes):
             sc['action'] = 'sleep'
         if sc['action'] == 'sleep':
             sc['other'] = 'none'
-        s = str(sc.get('setting') or '').lower().strip(); sc['_masuk'] = si == 0 or s != lalu; sc['_baru'] = sc['_masuk'] or sc['other'] != tm; lalu, tm = s, sc['other']
+        s = str(sc.get('setting') or '').lower().strip(); sc['_masuk'] = si == 0 or s != lalu; sc['_cerita'] = bool(pemeran); sc['_baru'] = sc['_masuk'] or sc['other'] != tm[0]; lalu, tm = s, (sc["other"], sc["star"])
 
 
 def buat_latar(sc, gaya, simpan):
@@ -475,7 +510,7 @@ def build(cfg, out_dir='out', log=print, tts=None, pelukis=None, suara_klip=None
     scenes = [s for s in cfg.get('scenes', []) if isinstance(s, dict) and re.search(r'\w', str(s.get('say') or ''))]
     if not scenes:
         raise ValueError('naskah tidak punya adegan')
-    produk.pasang(scenes, cfg.get('product'), log); siapkan(scenes); C = rapikan(cfg.get('character')); merk = str(cfg.get('brand') or 'My Channel')
+    produk.pasang(scenes, cfg.get('product'), log); cast = {c['figure']: c['name'] for c in cfg.get('cast') or [] if c.get('figure') in PEMERAN}; siapkan(scenes, tuple(cast)); C = rapikan(cfg.get('character')); merk = str(cfg.get('brand') or 'My Channel')
     if tts is None:
         from kokoro_onnx import Kokoro
         k = Kokoro(os.path.join(MODEL_DIR, 'kokoro-v1.0.onnx'), os.path.join(MODEL_DIR, 'voices-v1.0.bin'))
@@ -483,9 +518,12 @@ def build(cfg, out_dir='out', log=print, tts=None, pelukis=None, suara_klip=None
     suara = str(cfg.get('voice') or 'am_puck'); cepat = float(cfg.get('speed') or 1.05)
     log(f'{len(scenes)} adegan, suara {suara}, gaya {C["gaya"]}'); seg, simpan = [], {}
     for sc in scenes:  # serial: tokoh kedua punya suara dan gerak mulut sendiri
-        sc['_lain'] = bool(cfg.get('voice2')) and sc.get('speaker') == 'other' and sc['other'] not in ('none', 'product')
+        v = cfg.get('voices') or {}; sc['_lain'] = bool(cfg.get('voice2') or v.get(sc['other'])) and sc.get('speaker') == 'other' and sc['other'] not in ('none', 'product')
+        sc['_diam'] = sc['star'] != 'host' and not sc['_lain'] and sc.get('speaker') != 'star'  # tokoh utama bercerita di luar layar
         if sc['_lain']:
-            sc['_suara'] = str(cfg['voice2'])
+            sc['_suara'] = str(v.get(sc['other']) or cfg.get('voice2'))
+        elif sc['star'] != 'host' and not sc['_diam']:
+            sc['_suara'] = str(v.get(sc['star']) or cfg.get('voice') or 'am_puck')
     ucapan = bacakan(scenes, tts, suara, cepat, log)
     for si, sc in enumerate(scenes):
         a = ucapan[si]; i = np.where(np.abs(a) > .01)[0]
@@ -496,6 +534,7 @@ def build(cfg, out_dir='out', log=print, tts=None, pelukis=None, suara_klip=None
         nf = math.ceil(len(a) * FPS / SR); a = np.pad(a, (0, int(nf * SR / FPS) - len(a)))  # suara dan gambar sama panjang
         sc['_dur'], sc['_nf'], sc['_mulut'] = nf / FPS, nf, mulut_dari_suara(sc['_wt'], a, nf); seg.append(a)
         buat_latar(sc, C['gaya'], simpan); rancang(sc, si, C)
+    tandai_nama(scenes, cast)
     v = np.concatenate(seg); n = len(v); total = n / SR; log(f'Panjang {total:.1f} detik')
     hop = SR // 50; e = np.repeat([np.abs(v[i:i + hop]).max() for i in range(0, n, hop)], hop)[:n]
     e = np.convolve(np.pad(e, (0, n - len(e))) > .03, np.ones(SR // 4) / (SR // 4), 'same')

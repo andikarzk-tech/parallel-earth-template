@@ -107,17 +107,20 @@ SETIA = ('Follow the traditional version people know: its main events, in order,
 """Aturan kesetiaan cerita, dipakai di kedua tema."""
 
 
-def aturan_cerita(anak):
+def aturan_cerita(anak, pemeran=False):
     return ('\n\nTRADITIONAL TALE RULES (these WIN over the story rules above):\n- ' + SETIA +
-            '\n- The host plays the main character of the tale. The other important characters appear through "other" and are called by their traditional names in "say". A light narrator voice may connect the scenes.'
+            ('\n- The characters of the tale are played by the cast and keep their traditional names. The host tells the story.' if pemeran else
+             '\n- The host plays the main character of the tale. The other important characters appear through "other" and are called by their traditional names in "say". A light narrator voice may connect the scenes.') +
             '\n- "title" contains the name of the tale.\n- The last scene says the lesson of the tale in one simple sentence'
             + ('.' if anak else ', followed by a question to the viewer.') + '\n- The first scene starts in the middle of something exciting, never with "once upon a time".')
 
 
-def tugas_serial(x, k, bahasa):
+def tugas_serial(x, k, bahasa, pemeran=False):
     """Tugas satu episode: dua tokoh tetap masuk ke dalam dongeng lewat buku ajaib."""
     langkah = ['they are pulled into the tale, meet its main character, and see the problem begin', 'the problem of the tale grows and they try to help',
                'the darkest moment of the tale, everything seems lost', 'the tale reaches its known ending, they say its lesson, and the book brings them home']
     return (f'The host and the best friend own a magic book that pulls them inside old tales. This season they are inside: {sebut(x, bahasa)}. '
-            f'Part {k} of {BAGIAN}: {langkah[k - 1]}. {SETIA} The traditional characters of this tale keep their own names and appear through "other": "boss", "mom" or "cat"; '
-            'at most two of them per episode. The two friends help and comment, but they do not change the ending.')
+            f'Part {k} of {BAGIAN}: {langkah[k - 1]}. {SETIA} '
+            + ('The traditional characters of this tale are played by the cast and keep their own names. ' if pemeran else
+               'The traditional characters of this tale keep their own names and appear through "other": "boss", "mom" or "cat"; at most two of them per episode. ') +
+            'The two friends help and comment, but they do not change the ending.')

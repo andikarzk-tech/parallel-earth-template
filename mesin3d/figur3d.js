@@ -22,7 +22,7 @@ function bahan0(gaya, w, o) {
 export function buat(C) {
   const { gaya } = C, h = +C.kepala, tb = +C.tinggi, w = +C.lebar, leg = tb * .75, sh = leg + tb, hy = sh + h * .82, hip = leg;
   const coret = gaya === 'coret', lipat = gaya === 'kertas', hewan = C.tokoh !== 'orang';
-  const kulit = coret ? '#ffffff' : C.kulit, celana = coret ? '#ffffff' : C.celana, seg = (a, b) => lipat ? max(5, Math.round(a / 5)) : a;
+  const putih = coret && !C.warna_asli, kulit = putih ? '#ffffff' : C.kulit, celana = putih ? '#ffffff' : C.celana, seg = (a, b) => lipat ? max(5, Math.round(a / 5)) : a;
   const tepi = coret ? max(1.1, +C.garis * .75) : +C.garis * .6, G = new THREE.Group();
 
   function pasang(g, warna, induk, o = {}) {

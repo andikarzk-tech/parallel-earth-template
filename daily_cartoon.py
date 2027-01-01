@@ -19,6 +19,7 @@ import film  # noqa: E402
 import hasil  # noqa: E402
 import serial  # noqa: E402
 import dongeng  # noqa: E402
+import pemeran  # noqa: E402
 
 engine = film  # pembuat video; daftar ekspresi, benda, dan gerak selalu dari film
 
@@ -151,7 +152,7 @@ _HOST = f'The ONLY recurring character is the host: {_WHO}. Never describe how t
 _LANG_ID = ('\nLANGUAGE (very important): the audience is Indonesian. Write "title", "description", "hashtags" (mix Indonesian tags with #shorts), '
             '"say", "caption" and "sign" in natural, casual everyday Indonesian (kamu/aku, short spoken sentences), NOT in English. Never mix an English word into "caption" or "sign": write "kerja keras", not "kerja hard". '
             'Write "say" so a text-to-speech voice reads it correctly: spell numbers and symbols as words ("62,5 persen", "dua puluh"), '
-            'no abbreviations, no emoji. Keep "setting", "expression", "action", "other", "fx" and "prop" in English exactly as listed '
+            'no abbreviations, no emoji. Keep "setting", "expression", "action", "fx", "prop" and every other code in English exactly as listed '
             '(they are codes, never shown or spoken).')
 _LEN = ('- {SC_MIN} to {SC_MAX} scenes, total narration {WORDS_MIN} to {WORDS_MAX} words (about {DUR} seconds). '
         'The video MUST feel complete at that length: do not stop early and do not pad.')
@@ -338,15 +339,20 @@ def build_prompt(n, cats, avoid):
     if THEME in ('story', 'serial'):
         pr = pr.replace('office, school, shop, park, street.', 'office, school, shop, park, street, forest, castle, village, beach, cave.')
     if THEME == 'story':
-        pr += dongeng.aturan_cerita(ANAK) if dongeng.aktif(CH) else '\n- All characters, names and plots are original, never from existing films, series, games or books.'
+        pr += dongeng.aturan_cerita(ANAK, pemeran.aktif(CH)) if dongeng.aktif(CH) else '\n- All characters, names and plots are original, never from existing films, series, games or books.'
         if ANAK:
             pr = pr.replace('End with something that makes people comment (a question, a cliffhanger, or a sweet payoff).', 'End with a sweet payoff.')
         if CH.get('level') in ('anak', 'remaja'):
             pr += '\nAUDIENCE: ' + PELAJAR[TINGKAT].split('.')[0] + '. Choose words, humour and conflicts that fit them.'
+    if THEME == 'story' and pemeran.aktif(CH):
+        pr += pemeran.perintah(CH, dongeng.aktif(CH))
     if ANAK or THEME in ('belajar', 'serial'):
         pr = pr.replace('{TINGKAT}', PELAJAR[TINGKAT]).replace('"title": under 60 chars, curiosity + relatable.', '"title": under 60 chars.')
         if ANAK:  # video khusus anak di YouTube tidak punya kolom komentar
             pr = pr.replace('"description": 1-2 sentences + a question for the comments.', '"description": 1-2 sentences about ' + ('this story' if THEME != 'belajar' else 'what the child learns') + '. Never ask children to comment, subscribe, follow or buy.')
+    if pemeran.aktif(CH):  # contoh jawabannya ikut memuat pemeran, supaya Gemini tidak melewatkannya
+        pr = pr.replace('"hashtags": "...",\n"scenes": [{"setting"', '"hashtags": "...", "cast": [{"name": "...", "figure": "..."}],\n"scenes": [{"star": "...", "speaker": "...", "setting"')
+        pr = re.sub(r'- "other": second character.*?reaction\.\n', '- "other": the second character in the scene, see CAST RULES below.\n', pr, flags=re.S)
     if LANG == 'id':
         pr = (pr.replace('Global English audience.', 'Indonesian audience.')
                 .replace('write the video in English even if the facts are in another language', 'write the video in Indonesian even if the facts are in another language')
@@ -422,6 +428,10 @@ def ask_gemini(n, avoid):
                     if not jadi:
                         tolak += 1; last = 'ad script contains claims that are not in the product facts'; log(f'{model}: naskah ditolak, ada janji yang tidak ada di data produk'); continue
                     vids = jadi
+                if pemeran.aktif(CH) and vids:  # tokoh yang diceritakan harus tampil
+                    bagian = [pemeran.pasang(v, THEME == 'serial') for v in vids]; kurang = .5 if THEME == 'serial' else .6
+                    if dongeng.aktif(CH) and min(bagian) < kurang and tolak < 2:
+                        tolak += 1; last = 'the cast is missing from most scenes'; log(f'{model}: naskah ditolak, tokoh dongengnya kurang tampil ({min(bagian):.0%} adegan)'); continue
                 if vids and LANG == 'id':
                     vids = [rapikan_ucapan(v) for v in vids]
                 if vids:
@@ -530,6 +540,8 @@ def main():
             v = serial.rapikan(v, EPISODE, LANG); v['voice2'] = suara_kedua()
         if CH.get('layar') == 'horizontal':
             v.update({k: re.sub(r'(?i)\s*#shorts?\b', '', str(v.get(k) or '')).strip() for k in ('title', 'hashtags')})
+        if v.get('cast'):
+            v['voices'] = pemeran.suara(v['cast'], LANG, (VOICE, v.get('voice2')))
         v.update(voice=VOICE, brand=f'{BRAND}  Eps {EPISODE["no"]}' if THEME == 'serial' else BRAND, character=CHARACTER, mood=MOOD, product=PRODUCT if THEME == 'ad' else None)
         for s in v['scenes']:
             s['huruf_asli'] = THEME == 'belajar'
@@ -539,7 +551,7 @@ def main():
         cap = f"🎬 {BRAND} {i}/{len(vids)}\n" + (yt + "\n" if yt else "") + f"\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}"
         tg_video(cid, path, cap, v, yt)
         if not MOCK:
-            clean = {k: val for k, val in v.items() if not k.startswith('_') and k not in ('character', 'brand', 'mood', 'product', 'voice2')}
+            clean = {k: val for k, val in v.items() if not k.startswith('_') and k not in ('character', 'brand', 'mood', 'product', 'voice2', 'voices')}
             clean['scenes'] = [{k: val for k, val in s.items() if not k.startswith('_')} for s in v['scenes']]
             json.dump(clean, open(os.path.join(CONF_DIR, f'{today}_c{i}.json'), 'w'), indent=1, ensure_ascii=False)
             with open(DONE, 'a', encoding='utf-8') as f:

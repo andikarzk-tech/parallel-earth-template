@@ -436,3 +436,10 @@ def merek(ctx, gaya, nama, y=62 if DATAR else 150, logo=False):
     w = e[2] + 52 + g; t = 76 if logo else 58; tx = 36 + w / 2 if DATAR else W / 2
     rrect(ctx, tx - w / 2, y - 3 - t / 2, w, t, t / 2 if gaya in ('mini', 'coret') else 6); ctx.set_source_rgba(*INK, .72); ctx.fill()
     ctx.move_to(tx - e[2] / 2 - e[0] + g / 2, y + 10); ctx.set_source_rgb(*WHITE); ctx.show_text(nama); return tx - w / 2 + 38, y - 3
+
+
+def papan_nama(ctx, gaya, nama, warna, terang=1.0):
+    """Label nama kecil di atas kepala tokoh cerita. Titik (0, 0) = tengah bawah label."""
+    nama = str(nama)[:24]; huruf(ctx, gaya, 50 if gaya == 'coret' else 40); e = ctx.text_extents(nama); w = e[2] + 48
+    ctx.push_group(); rrect(ctx, -w / 2, -66, w, 66, 33 if gaya in ('mini', 'coret') else 8); ctx.set_source_rgb(*WHITE); ctx.fill_preserve(); ctx.set_source_rgb(*INK); ctx.set_line_width(4); ctx.stroke()
+    ctx.move_to(-e[2] / 2 - e[0], -19); ctx.set_source_rgb(*(c * .62 for c in warna)); ctx.show_text(nama); ctx.pop_group_to_source(); ctx.paint_with_alpha(terang)
