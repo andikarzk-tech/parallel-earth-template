@@ -12,6 +12,7 @@ try:
 except Exception:
     _CH = {}
 BRAND = (os.environ.get('CHANNEL_NAME') or _CH.get('brand') or 'Parallel Earth').strip()
+ID = str(_CH.get('language') or 'en').lower() == 'id'  # tulisan tetap di layar ikut bahasa videonya
 SR = 24000
 MODEL_DIR = os.environ.get('PE_MODEL_DIR', '/content/pe_models')
 FONT_DIR = os.environ.get('PE_FONT_DIR', '/content/pe_fonts')
@@ -551,7 +552,7 @@ def sc_brand(cv, t, D, sc):
     k = ease(t / 1.0)
     if not S.get('duo'):
         twin_mark(cv, 540, 980, 1.9 + 0.25 * k, k)
-    text(cv, 'WELCOME TO', 540, 1400, 54, MUTED, ease((t - 0.5) / 0.5), 'Bold', spacing=8)
+    text(cv, 'SELAMAT DATANG DI' if ID else 'WELCOME TO', 540, 1400, 54, MUTED, ease((t - 0.5) / 0.5), 'Bold', spacing=8)
     wordmark(cv, t - 0.6, 540, 1530, 1.0, 1.0)
     headline(cv, sc.get('head'), t)
     fade_in(cv, t)
@@ -562,11 +563,11 @@ def sc_cta(cv, t, D, sc):
     bg(cv, t)
     if not S.get('duo'):
         twin_mark(cv, 540, 700, 1.0, ease(t / 0.6))
-    head = sc.get('head') or ['WOULD YOU', 'SURVIVE IN THIS', '*TIMELINE?*']
+    head = sc.get('head') or (['KAMU BISA', '*BERTAHAN?*'] if ID else ['WOULD YOU', 'SURVIVE IN THIS', '*TIMELINE?*'])
     headline(cv, head, t - 0.2, 1020, 100)
     pulse = 1 + 0.04 * math.sin(t * 6)
     k = ease((t - 0.8) / 0.4)
-    btn = str(sc.get('button', 'FOLLOW FOR MORE')).upper()
+    btn = str(sc.get('button', 'IKUTI CHANNEL INI' if ID else 'FOLLOW FOR MORE')).upper()
     if sc.get('a') and sc.get('b'):
         for j, (lab, val, col) in enumerate((('A', sc['a'], BLUE_L), ('B', sc['b'], 0xFFFFB862))):
             kk = ease((t - 0.6 - j * 0.25) / 0.35)
@@ -580,7 +581,7 @@ def sc_cta(cv, t, D, sc):
             vv = str(val).upper()
             vs = fit_size([vv], 640, 50, 'Black', 30)
             text(cv, vv, 590, yy + vs * 0.36, vs, WHITE, kk, 'Black')
-        text(cv, 'COMMENT A OR B', 540, 1600, 44, S['accent'], ease((t - 1.2) / 0.4) * (0.75 + 0.25 * math.sin(t * 6)), 'Black', spacing=4)
+        text(cv, 'TULIS A ATAU B' if ID else 'COMMENT A OR B', 540, 1600, 44, S['accent'], ease((t - 1.2) / 0.4) * (0.75 + 0.25 * math.sin(t * 6)), 'Black', spacing=4)
         fade_in(cv, t)
         return
     bs = fit_size([btn], 480, 54)
@@ -1185,7 +1186,7 @@ def pov_hud(cv, t, sc):
         stroke = skia.Paint(AntiAlias=True, Color=0xFF05070F, Style=skia.Paint.kStroke_Style, StrokeWidth=16)
         cv.drawString(num, x, ty + 120, f2, stroke)
         cv.drawString(num, x, ty + 120, f2, paint(0xFFFF4D4D if sec >= tm * 0.8 else WHITE))
-        lab = f'SECONDS / {tm:g}'
+        lab = f'DETIK / {tm:g}' if ID else f'SECONDS / {tm:g}'
         f3 = font(34, 'Bold')
         cv.drawString(lab, 540 - f3.measureText(lab) / 2, ty + 168, f3, paint(WHITE, 0.85))
 
@@ -1359,8 +1360,11 @@ def transition(cv, kind, t):
 # ---- logo sting: portal opens, Terra & Para fly in, kinetic wordmark, flash
 def wordmark(cv, t, cx, cy, sc_=1.0, a=1.0):
     skia = S['skia']
-    f1 = font(int(124 * sc_), 'Black'); f2 = font(int(104 * sc_), 'Black')
-    word = 'PARALLEL'
+    kata = BRAND.upper().split()  # nama channel dibagi dua baris yang panjangnya paling seimbang
+    n = min(range(1, len(kata)), key=lambda q: abs(len(' '.join(kata[:q])) - len(' '.join(kata[q:])))) if len(kata) > 1 else 1
+    word, word2 = ' '.join(kata[:n]), ' '.join(kata[n:])
+    f1 = font(fit_size([word], 960 * sc_ - 6 * sc_ * len(word), int(124 * sc_), 'Black', 30), 'Black')
+    f2 = font(fit_size([word2], 960 * sc_ - 24 * sc_ * len(word2), int(104 * sc_), 'Black', 24), 'Black')
     widths = [f1.measureText(ch) for ch in word]
     sp1 = 6 * sc_
     total = sum(widths) + sp1 * (len(word) - 1)
@@ -1373,9 +1377,8 @@ def wordmark(cv, t, cx, cy, sc_=1.0, a=1.0):
         x += w + sp1
     k2 = ease((t - 0.45) / 0.5)
     spacing = (60 - 36 * k2) * sc_
-    word2 = 'EARTH'
     w2 = [f2.measureText(ch) for ch in word2]
-    total2 = sum(w2) + spacing * 4
+    total2 = sum(w2) + spacing * max(0, len(word2) - 1)
     x = cx - total2 / 2
     for ch, w in zip(word2, w2):
         cv.drawString(ch, x, cy + 120 * sc_, f2, paint(S['accent'], k2 * a))
@@ -1974,8 +1977,9 @@ def captions(cv, t, sc):
     tl = sc.get('_tl') or [(sc['_speech'][0], sc['_speech'][1], 'narrator', '')]
     lines = sc.get('_texts') or [sc.get('say', '')]
     groups, who_of = [], []
-    for (st, en, who, _), txt in zip(tl, lines):
-        for g in chunks(word_times(txt, st, en)):
+    kata = sc.get('_kata') or [None] * len(lines)
+    for (st, en, who, _), txt, wk in zip(tl, lines, kata):
+        for g in chunks(wk or word_times(txt, st, en)):
             groups.append(g); who_of.append(who)
     cur, cur_who = None, None
     for g, w_ in zip(groups, who_of):
@@ -2556,9 +2560,9 @@ def S_duo_portal(scenes, j):
     return duo and j == 1
 
 
-def build(cfg, out_dir=None, workers=2, log=print):
+def build(cfg, out_dir=None, workers=2, log=print, suara=None, selaras=None):
+    """suara(teks, nama, kecepatan) -> float32 24 kHz, bawaannya Kokoro (Inggris). selaras(teks, audio, awal) -> waktu tiap kata."""
     import soundfile as sf
-    from kokoro_onnx import Kokoro
     from multiprocessing import Pool
     out_dir = out_dir or OUT_DIR
     name = slug(cfg.get('title', 'parallel_earth'))
@@ -2567,7 +2571,9 @@ def build(cfg, out_dir=None, workers=2, log=print):
     scenes = [s for s in cfg.get('scenes', []) if isinstance(s, dict)]
     cfg['scenes'] = scenes
     log(f'Scenes: {len(scenes)}  ->  making voice-over...')
-    k = Kokoro(os.path.join(MODEL_DIR, 'kokoro-v1.0.onnx'), os.path.join(MODEL_DIR, 'voices-v1.0.bin'))
+    if suara is None:
+        from kokoro_onnx import Kokoro
+        k = Kokoro(os.path.join(MODEL_DIR, 'kokoro-v1.0.onnx'), os.path.join(MODEL_DIR, 'voices-v1.0.bin'))
     voice = str(cfg.get('voice', 'am_michael'))
     lang = 'en-gb' if voice.startswith('b') else 'en-us'
     speed = float(cfg.get('speed', 1.0) or 1.0)
@@ -2577,6 +2583,8 @@ def build(cfg, out_dir=None, workers=2, log=print):
     vmap.update(cfg.get('voices') or {})
 
     def tts(txt, v, spd):
+        if suara is not None:
+            return trim_silence(np.asarray(suara(txt, v, spd), dtype=np.float32))
         lg = 'en-gb' if v.startswith('b') else 'en-us'
         a, _ = k.create(txt, voice=v, speed=spd, lang=lg)
         return trim_silence(np.asarray(a, dtype=np.float32))
@@ -2587,11 +2595,13 @@ def build(cfg, out_dir=None, workers=2, log=print):
             lines = [l for l in (sc.get('lines') or []) if isinstance(l, dict) and str(l.get('text', '')).strip()]
             if lines:
                 parts, tl, texts, c = [np.zeros(int(SR * 0.15), dtype=np.float32)], [], [], 0.15
+                sc['_kata'] = []
                 for j, l in enumerate(lines):
                     who = 'para' if str(l.get('who', '')).lower().startswith('p') else 'terra'
                     a = tts(str(l['text']), vmap[who], spd)
                     tl.append((c, c + len(a) / SR, who, str(l.get('mood', sc.get('mood', 'happy'))).lower()))
                     texts.append(str(l['text']))
+                    sc['_kata'].append([(w, float(p), float(q)) for w, p, q in selaras(str(l['text']), a, c)] if selaras else None)
                     parts.append(a); c += len(a) / SR
                     if j < len(lines) - 1:
                         parts.append(np.zeros(int(SR * 0.22), dtype=np.float32)); c += 0.22

@@ -46,6 +46,7 @@ YT_COMPILE_SLOT = (os.environ.get('YT_COMPILE_SLOT') or '20:00').strip()
 PROMPT = open(os.path.join(ROOT, 'prompt.txt'), encoding='utf-8').read().replace('Parallel Earth', BRAND)
 ACCENTS = ['orange', 'red', 'green', 'purple', 'cyan', 'yellow']
 STYLES = ['space', 'grid', 'dust']
+LANG = 'id' if str(_CH.get('language') or 'en').lower() == 'id' else 'en'
 VOICES = _CH.get('voices') or ['am_michael', 'am_fenrir', 'bm_george', 'bm_fable', 'af_heart', 'am_puck']
 
 
@@ -96,6 +97,25 @@ if NICHE_MODE:
     TAGS_EXTRA = [str(t) for t in (_CH.get('tags') or [])][:8]
     CTA_COMMENT = str(_CH.get('cta_comment') or 'What do you think? Tell us in the comments!')
     SUB_LINE = str(_CH.get('subscribe_line') or f'Subscribe to {BRAND} for a new one every day.')
+LANG_RULE = ''
+if LANG == 'id':
+    FRAME_PRE, FRAME_POST = ('', '') if NICHE_MODE else ('Bagaimana kalau ', '?')
+    if NICHE_MODE:
+        CTA_COMMENT = str(_CH.get('cta_comment') or 'Menurutmu bagaimana? Tulis di komentar!')
+        SUB_LINE = str(_CH.get('subscribe_line') or f'Ikuti {BRAND} supaya tidak ketinggalan video baru.')
+    else:
+        TAGS_EXTRA, CTA_COMMENT, SUB_LINE = ['bagaimana kalau', 'sains'], 'Kalau ini terjadi, kamu bakal ngapain? Tulis di komentar!', 'Subscribe supaya tidak ketinggalan video baru.'
+        YT_TITLE_RULE = ('\nAlso add these top-level keys: "yt_title" (max 55 chars before " #shorts": "Bagaimana kalau ...?" + ONE emoji from 😱 💀 🤯 🌍, '
+                         'keep the time limit if the topic has one, nothing else, ends with #shorts), ')
+    LANG_RULE = ('\n\nLANGUAGE AND VOICE (these rules WIN over every rule and example above):\n'
+                 '- The audience is Indonesian. Write "title", "yt_title", "description", "hashtags", "next_topic", "head", "label" and every spoken "text" in natural, '
+                 'casual everyday Indonesian (kamu, short spoken sentences), never in English.'
+                 + ('' if NICHE_MODE else ' "title" is always shaped "Bagaimana kalau ...?" and "next_topic" is the topic after "Bagaimana kalau".') +
+                 '\n- Keep "art" and "bg" in English, they are never shown. Keep every code in English exactly as listed: type, who, mood, accent, style, place, event, target, focus, cam, fx, prop, action.'
+                 '\n- Every scene has exactly ONE line by ONE host: 6 to 12 words in scene 1, 11 to 17 words in the others. Terra and Para alternate from scene to scene. 7 or 8 scenes, 85 to 120 words in total.'
+                 '\n- A text-to-speech voice reads "text": spell numbers, units and symbols as words ("seribu enam ratus kilometer", "lima detik"), no abbreviations, no emoji.'
+                 f'\n- The brand scene is the LAST scene. Its single line, by Para, teases the next topic and ends with "Ikuti {BRAND} ya!". Its "head" starts with "BERIKUTNYA". No cta scene.'
+                 '\n- Use the metric system and examples people in Indonesia know.')
 RECENT_DAYS = 14   # subjek yang sudah dipakai 14 hari terakhir dilarang muncul lagi
 CAT_GAP = 3        # kategori yang sama tidak boleh muncul di 3 video terakhir
 MIN_AGE_H = 12    # a video needs this many hours online before it is judged
@@ -247,7 +267,7 @@ def done_topics():
 
 
 def norm_topic(t):
-    t = re.sub(r'(?i)^what\s+(if|happens\s+if)\s+', '', str(t))
+    t = re.sub(r'(?i)^(what\s+(if|happens\s+if)|(bagaimana|gimana|apa\s+jadinya)\s+(kalau|jika))\s+', '', str(t))
     return re.sub(r'[^a-z0-9]+', ' ', t.lower()).strip()
 
 
@@ -279,6 +299,10 @@ huge normal same other again forever inside outside under over away instead back
 needed need never sudden real true false world's planet's dogs' felt fully totally speak spoke talk talked think thought learn
 happened high hour hours second seconds third year years working invented melted walked replaced showed read tripled visible
 physical level kilometer kilometers meter meters mile miles space water light minute minutes day days week weeks
+bagaimana gimana kalau jika seandainya tiba bumi dunia manusia orang kamu kita aku selama detik menit hari minggu bulan tahun tidak nggak tanpa semua setiap seluruh
+lebih besar kecil tinggi rendah panjang pendek cepat lambat kuat lemah hilang lenyap berhenti berputar mulai menjadi jadi kali lipat dalam yang dengan untuk dari pada bisa akan
+rahasia fakta kenapa mengapa ternyata cara saat ketika punya sekali paling benar sebenarnya mitos sering jarang lama dua tiga empat lima satu sepuluh seribu juta setengah
+mendadak selamanya lagi masih sudah belum hanya cuma sangat banyak sedikit terjadi membuat bikin berubah tubuhmu hidup
 '''.split())
 
 
@@ -349,7 +373,7 @@ def ask_gemini(models, avoid, genes, brief, topic=None, next_cat='space', banned
             f'\nUse accent "{genes["accent"]}", style "{genes["style"]}".'
             f'\n{FXLEVEL.get(genes.get("fxlevel"), FXLEVEL["light"])}'
             f'\n\n{brief}'
-            + (YT_TITLE_RULE + '"description" (2 short sentences), "hashtags" (5-8 hashtags in one string).'))
+            + (YT_TITLE_RULE + '"description" (2 short sentences), "hashtags" (5-8 hashtags in one string).') + LANG_RULE)
     if NICHE_MODE:
         user = user.replace('of the what-if', 'of the topic').replace('"I live in that world"', '"hello"')
 
@@ -376,7 +400,8 @@ def polish(models, cfg):
     """Second Gemini pass: retention + fact check. Falls back to the original on any problem."""
     keep = {k: cfg.get(k) for k in ('next_topic', 'accent', 'style')}
     try:
-        better = try_models(models[:3], EDITOR.replace('Parallel Earth', BRAND).replace('science fact-checker', 'fact-checker' if NICHE_MODE else 'science fact-checker') + '\n\n' + json.dumps(cfg, ensure_ascii=False))
+        bahasa = '\nThe script is in Indonesian: keep every viewer-facing text in natural casual Indonesian, spell numbers as words, and keep exactly ONE line per scene.' if LANG == 'id' else ''
+        better = try_models(models[:3], EDITOR.replace('Parallel Earth', BRAND).replace('science fact-checker', 'fact-checker' if NICHE_MODE else 'science fact-checker') + bahasa + '\n\n' + json.dumps(cfg, ensure_ascii=False))
         if better and len(better.get('scenes', [])) == len(cfg['scenes']):
             better.update({k: v for k, v in keep.items() if v})
             for a, b in zip(cfg['scenes'], better['scenes']):   # never lose the visual fields
@@ -499,7 +524,7 @@ def tags_from(hashtags):
 def yt_upload(path, title, desc, tags, slot):
     when_utc, when_wib = publish_time(slot)
     body = {'snippet': {'title': title[:100], 'description': desc[:4900], 'tags': tags, 'categoryId': '28',
-                        'defaultLanguage': 'en', 'defaultAudioLanguage': 'en'},
+                        'defaultLanguage': LANG, 'defaultAudioLanguage': LANG},
             'status': {'privacyStatus': 'private', 'publishAt': when_utc.strftime('%Y-%m-%dT%H:%M:%S.000Z'),
                        'selfDeclaredMadeForKids': False, 'embeddable': True}}
     size = os.path.getsize(path)
@@ -585,6 +610,37 @@ def tg_text(cid, text):
         requests.post(f'https://api.telegram.org/bot{TG}/sendMessage', timeout=60, data={'chat_id': cid, 'text': text[:4000]})
 
 
+_SUARA = []
+
+
+def satu_suara(cfg):
+    """Satu baris per adegan. Jatah suara gratis Gemini dihitung per permintaan, jadi baris yang berlebih digabung."""
+    for s in cfg['scenes']:
+        ls = [l for l in (s.get('lines') or []) if isinstance(l, dict) and str(l.get('text', '')).strip()]
+        if len(ls) > 1:
+            s['lines'] = [dict(ls[0], text=' '.join(str(l['text']).strip() for l in ls))]
+    return cfg
+
+
+def rakit(cfg):
+    if LANG != 'id':
+        return engine.build(cfg, OUT, workers=2, log=log)
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, 'mesin2d'))
+    import film
+    satu_suara(cfg)
+    utama = str(_CH.get('tts_voice') or 'Kore')  # pembawa fakta (Para) memakai suara pilihan, temannya (Terra) suara lain yang jelas bedanya
+    cfg['voices'] = {'para': utama, 'terra': 'Puck' if utama in ('Kore', 'Zephyr', 'Aoede', 'Sulafat', 'Vindemiatrix') else 'Kore'}
+    if not _SUARA:
+        if MOCK:
+            from daily_cartoon import fake_tts
+            _SUARA.append(fake_tts)
+        else:
+            import tts_gemini
+            _SUARA.append(tts_gemini.make_tts(KEY, str(_CH.get('tts_model') or os.environ.get('GEMINI_TTS_MODEL') or ''), log=log))
+    return engine.build(cfg, OUT, workers=2, log=log, suara=_SUARA[0], selaras=film.selaraskan)
+
+
 def daily_run(cid):
     avoid = done_topics()
     models = [] if MOCK else pick_model()
@@ -597,6 +653,7 @@ def daily_run(cid):
         plan.append(g); used.append(g['category'])
     made = []
     for i in range(1, N + 1):
+        conf_path, path = '', ''
         try:
             genes = plan[i - 1]
             queued, queued_cat = get_next()
@@ -624,7 +681,7 @@ def daily_run(cid):
             if not MOCK:
                 cfg = polish(models, cfg)
                 nt = str(cfg.get('next_topic') or '').strip()
-                nt = re.sub(r'(?i)^what if\s+', '', nt).rstrip('?').strip()
+                nt = re.sub(r'(?i)^(what if|(bagaimana|gimana|apa jadinya) (kalau|jika))\s+', '', nt).rstrip('?').strip()
                 if nt and not (subject_words(nt) & banned_subjects([m['title'] for m in made] + [cfg['title']])):
                     set_next(nt, plan[i]['category'])
             log(f'[{i}/{N}] {cfg["title"]} | genes {genes}')
@@ -637,7 +694,7 @@ def daily_run(cid):
             conf_path = os.path.join(CONF_DIR, f'{WIB:%Y-%m-%d}_{i:02d}.json')
             if not MOCK:
                 json.dump(cfg, open(conf_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-            path = engine.build(cfg, OUT, workers=2, log=log)
+            path = rakit(cfg)
             made.append(cfg)
             if not MOCK:
                 with open(DONE_FILE, 'a', encoding='utf-8') as f:
@@ -660,6 +717,8 @@ def daily_run(cid):
                 time.sleep(8)
         except Exception as e:
             traceback.print_exc()
+            if not path and conf_path and os.path.exists(conf_path):  # videonya tidak jadi: hapus catatannya, supaya run cadangan mencoba lagi
+                os.remove(conf_path)
             tg_text(cid, f'⚠️ Video {i} gagal dibuat: {str(e)[:300]}')
             if hasil.aktif(_CH):
                 hasil.catat(rahasia(f'Video {i} gagal dibuat. {hasil.jelas(str(e)[:300])}'))
@@ -771,6 +830,11 @@ def compile_run(cid):
 
 
 SIM_EVENTS = ['gravity', 'vanish', 'flood', 'quake', 'meteor', 'darkness', 'freeze', 'heat', 'storm', 'moon', 'giant', 'shrink']
+SIM_KEYWORDS_ID = [('moon', ['bulan ']), ('meteor', ['asteroid', 'meteor', 'komet', 'satelit']), ('darkness', ['matahari hilang', 'matahari padam', 'matahari mati', 'malam', 'gelap']),
+                   ('freeze', ['beku', 'zaman es', 'dingin', 'salju']), ('heat', ['panas', ' api', 'terbakar', 'kemarau', 'dekat matahari']),
+                   ('flood', ['banjir', 'laut', 'tsunami', 'hujan', 'air naik', 'mencair']), ('quake', ['gempa', 'guncang', 'inti bumi', 'retak']),
+                   ('storm', ['angin', 'badai', 'petir', 'topan']), ('shrink', ['menyusut', 'mengecil', 'sekecil']), ('giant', ['raksasa', 'sebesar']),
+                   ('vanish', ['hilang', 'lenyap', 'punah', 'tidak pernah ada']), ('gravity', ['gravitasi', 'melayang', 'berputar'])]
 SIM_KEYWORDS = [('moon', ['moon']), ('meteor', ['asteroid', 'meteor', 'comet', 'debris', 'satellite']), ('darkness', ['sun disappeared', 'sun vanished', 'sun went out', 'sun switched off', 'night', 'dark']),
                 ('freeze', ['froze', 'freeze', 'ice age', 'cold', 'snow']), ('heat', ['hot', 'heat', 'fire', 'closer to the sun', 'drought']),
                 ('flood', ['flood', 'sea level', 'tsunami', 'rain', 'ocean', 'water rose', 'melt']), ('quake', ['quake', 'shake', 'core', 'crack']),
@@ -786,7 +850,7 @@ def apply_look(cfg):
         cfg['timer'] = 0
         cfg['scenes'] = [x for x in cfg['scenes'] if str(x.get('type', '')).lower() != 'cta']
         return
-    m_ = re.search(r'for (?:just )?(\d+(?:\.\d+)?) seconds?', cfg.get('title', '') + ' ' + cfg.get('yt_title', ''), re.I)
+    m_ = re.search(r'(?:for (?:just )?|selama )(\d+(?:\.\d+)?) (?:seconds?|detik)', cfg.get('title', '') + ' ' + cfg.get('yt_title', ''), re.I)
     try:
         cfg['timer'] = float(cfg.get('timer') or (m_.group(1) if m_ else 0))
     except Exception:
@@ -795,7 +859,7 @@ def apply_look(cfg):
     sim = cfg.get('sim3d') if isinstance(cfg.get('sim3d'), dict) else {}
     if sim.get('event') not in SIM_EVENTS:   # Gemini forgot or invented an event: map from the title
         title_l = (cfg.get('title', '') + ' ' + cfg.get('yt_title', '')).lower()
-        sim['event'] = next((ev for ev, words in SIM_KEYWORDS if any(w in title_l for w in words)), 'gravity')
+        sim['event'] = next((ev for ev, words in (SIM_KEYWORDS_ID if LANG == 'id' else SIM_KEYWORDS) if any(w in title_l for w in words)), 'gravity')
     if sim.get('place') not in ('backyard', 'street', 'beach'):
         sim['place'] = 'beach' if sim['event'] in ('moon', 'flood') else 'street' if sim['event'] in ('quake', 'darkness', 'storm') else 'backyard'
     cfg['sim3d'] = sim
@@ -814,7 +878,7 @@ def preview_run(cid):
     cfg['speed'] = float(genes['speed'])
     apply_look(cfg)
     log(f'[preview] {cfg["title"]} | genes {genes}')
-    path = engine.build(cfg, OUT, workers=2, log=log)
+    path = rakit(cfg)
     keep = os.path.join(CONF_DIR, 'preview')
     os.makedirs(keep, exist_ok=True)
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', path, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27',
@@ -833,7 +897,10 @@ def main():
         made += preview_run(cid)
     if MODE in ('auto', 'daily', 'both'):
         made += daily_run(cid)
-    if not NICHE_MODE and (MODE in ('compile', 'both') or (MODE == 'auto' and WIB.weekday() == 6)):
+    if LANG == 'id' and MODE == 'compile':  # kompilasi membacakan ulang sepuluh naskah, jatah suara gratis Gemini tidak cukup
+        log('Video kompilasi belum ada untuk bahasa Indonesia, dilewati.')
+        return
+    if not NICHE_MODE and LANG != 'id' and (MODE in ('compile', 'both') or (MODE == 'auto' and WIB.weekday() == 6)):
         try:
             made += compile_run(cid)
         except Exception as e:
