@@ -183,6 +183,8 @@ def daftar_bunyi(sc):
         ev += [(x, 'pantul') for x in np.arange(.05, sc['_dur'] - .3, math.pi / 3.4)]
     if sc['fx'] in ('sparkle', 'idea', 'hearts', 'stars'):
         ev.append((.25, 'ting'))
+    if sc.get('_sesudah'):
+        ev += [(sc['_tm'] - .2, 'geser'), (sc['_tm'] + .05, 'ting')]
     return ev
 
 
@@ -403,18 +405,49 @@ def rancang(sc, si, C):
     sc['_potong'] = pot
 
 
+def ganti_wujud(sc, si, C):
+    """Di tengah adegan tokohnya berubah bentuk, tepat saat namanya disebut. _sesudah = adegan yang sama dengan wujud barunya."""
+    w = sc['wujud']; a = next((a for k, a, _ in sc['_wt'] if str(w.get('kata', '')).lower() in k.lower()), sc['_dur'] * .6)
+    tm = round(min(max(.6, a - .05), sc['_dur'] - .7) * FPS / 2) * 2 / FPS
+    if tm <= .5:
+        return
+    b = dict(sc); b[w['siapa']] = w['jadi']; b['wujud'] = None; b['_nama'] = []; b['_masuk'] = b['_baru'] = False
+    if w['siapa'] == 'star' and b['action'] in ('fall', 'sleep', 'walk', 'run', 'jump'):
+        b['action'] = 'idle'
+    rancang(b, si, C); b['_potong'] = sc['_potong']; sc['_sesudah'], sc['_tm'] = b, tm
+
+
+def kepulan(ctx, sc, t):
+    """Kepulan asap dan bintang yang menutupi pergantian wujud. Dipakai versi 2D dan 3D."""
+    q = (t - sc.get('_tm', 1e9) + .22) / .95
+    if not 0 < q < 1:
+        return
+    kiri = sc['wujud']['siapa'] == 'star'; x, y = (sc['_x'] if kiri else 800), LANTAI - 250
+    z, cx, cy = kamera(sc, t); sw, sh = VW / z, VH / z; ox, oy = min(max(cx - sw / 2, X0), X0 + VW - sw), min(max(cy - sh / 2, Y0), Y0 + VH - sh)
+    ctx.save(); ctx.scale(SK * z, SK * z); ctx.translate(-ox, -oy); besar = pantul(q / .3) if q < .3 else 1 + (q - .3) * .35; redup = 1 if q < .45 else max(0, 1 - (q - .45) / .5)
+    for i in range(11):
+        a = i * math.tau / 10; r = (0 if i == 10 else 165) * besar; rr = (205 if i == 10 else 118 + 18 * math.sin(i * 2.4)) * besar
+        ctx.arc(x + r * math.cos(a), y + 1.15 * r * math.sin(a), max(.1, rr), 0, 6.29); ctx.set_source_rgba(*(WHITE if i % 3 else (.93, .9, 1)), redup); ctx.fill()
+    for i in range(12):
+        a = i * math.tau / 12 + .2; r = 210 + 260 * q; u = 34 * math.sin(math.pi * q) * (1 if i % 2 else .7); px, py = x + r * math.cos(a), y + r * math.sin(a)
+        for k in range(8):
+            g = u * (1 if k % 2 == 0 else .28); b = k * math.pi / 4 + t * 2; (ctx.line_to if k else ctx.move_to)(px + g * math.sin(b), py - g * math.cos(b))
+        ctx.close_path(); ctx.set_source_rgba(*rgb('#fac021' if i % 3 else '#ffffff'), 1); ctx.fill()
+    ctx.restore()
+
+
 def tandai_nama(scenes, cast):
     """Nama tokoh cerita muncul sebentar di atas kepalanya saat ia pertama kali tampil."""
     sudah = set()
-    for sc in scenes:
-        sc['_nama'] = []
+    for sc in [x for s in scenes for x in ([s, s['_sesudah']] if s.get('_sesudah') else [s])]:
+        sc['_nama'] = []; awal = next((s['_tm'] + .45 for s in scenes if s.get('_sesudah') is sc), 0)
         for k, x, C, s in ((sc['star'], sc['_x'], sc['_C'], sc['_sk']), (sc['other'], 800, sc['_T'], 0)):
             if k in cast and k not in sudah and C and sc['action'] not in ('walk', 'run', 'fall', 'sleep', 'jump'):
-                s = s or 530 / tinggi_tokoh(C) * sc['_bo']; sudah.add(k); sc['_nama'].append((x, LANTAI - s * tinggi_tokoh(C) - 34, cast[k], .45 if k == sc['other'] and sc['_baru'] else 0))
+                s = s or 530 / tinggi_tokoh(C) * sc['_bo']; sudah.add(k); sc['_nama'].append((x, LANTAI - s * tinggi_tokoh(C) - 34, cast[k], .45 if k == sc['other'] and sc['_baru'] else awal))
 
 
 def label_nama(ctx, sc, gaya, wr, t):
-    akhir = (min(2.8, sc['_dur']) - t) / .25
+    akhir = (min(2.8 + max([m for *_, m in sc.get('_nama') or []] + [0]), sc['_dur']) - t) / .25
     if akhir <= 0 or not sc.get('_nama'):
         return
     z, cx, cy = kamera(sc, t); sw, sh = VW / z, VH / z; ox, oy = min(max(cx - sw / 2, X0), X0 + VW - sw), min(max(cy - sh / 2, Y0), Y0 + VH - sh)
@@ -426,6 +459,8 @@ def label_nama(ctx, sc, gaya, wr, t):
 
 
 def gambar(ctx, sc, si, t, gt, nama, awal=None):
+    if sc.get('_sesudah') and t >= sc['_tm']:
+        sc = dict(sc['_sesudah'], wujud=sc['wujud'], _tm=sc['_tm'])
     C, gaya, wr = sc['_C'], sc['_C']['gaya'], sc['_wr']; d = sc['_dur']
     z, cx, cy = kamera(sc, t); gx = gy = 0
     if sc['fx'] == 'impact' and t < .7:
@@ -504,6 +539,8 @@ def tulisan(ctx, sc, gaya, wr, t, nama, foto=True):
     """Foto produk, nama channel, judul adegan, dan subtitel. Dipakai versi 2D, 3D, dan klip Google Flow."""
     if foto:
         ctx.save(); ctx.scale(SK, SK); ctx.translate(-X0, -Y0); produk.gambar(ctx, sc, gaya, wr, t, kecil='_judul' in sc); ctx.restore()
+    if sc.get('wujud'):
+        kepulan(ctx, sc, t)
     lx, ly = merek(ctx, gaya, nama, logo=bool(sc.get('_logo')))
     if sc.get('_logo'):
         produk.lencana(ctx, sc['_logo'], lx, ly, 60)
@@ -588,6 +625,8 @@ def build(cfg, out_dir='out', log=print, tts=None, pelukis=None, suara_klip=None
         nf = math.ceil(len(a) * FPS / SR); a = np.pad(a, (0, int(nf * SR / FPS) - len(a)))  # suara dan gambar sama panjang
         sc['_dur'], sc['_nf'], sc['_mulut'] = nf / FPS, nf, mulut_dari_suara(sc['_wt'], a, nf); seg.append(a)
         buat_latar(sc, C['gaya'], simpan); rancang(sc, si, C)
+        if sc.get('wujud') and sc['wujud']['jadi'] in cast:
+            ganti_wujud(sc, si, C)
     tandai_nama(scenes, cast)
     v = np.concatenate(seg); n = len(v); total = n / SR; log(f'Panjang {total:.1f} detik')
     hop = SR // 50; e = np.repeat([np.abs(v[i:i + hop]).max() for i in range(0, n, hop)], hop)[:n]

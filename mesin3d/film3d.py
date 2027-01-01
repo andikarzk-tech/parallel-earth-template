@@ -22,14 +22,22 @@ KIRIM = ('setting', 'expression', 'action', 'prop', 'ajaib', 'other', 'other_exp
 
 def pelukis(scenes, C, log=print):
     adegan, t0 = [], 0.0
-    for sc in scenes:
+    def tambah(sc):
+        nonlocal t0
         adegan.append(dict({k: sc.get(k) for k in KIRIM}, dur=sc['_dur'], nf=sc['_nf'], t0=t0, potong=[[float(a), float(b), bool(c)] for a, b, c in sc['_potong']],
                            mulut=[[round(float(a), 3), round(float(b), 3), bool(c)] for a, b, c in sc['_mulut']], _masuk=sc['_masuk'], _baru=sc['_baru'], _lain=sc['_lain'], _diam=sc['_diam'], _bs=sc['_bs'], _bo=sc['_bo'], _C=sc['_C'] if sc['star'] != 'host' else None, _T=sc['_T'] if sc['other'] in film.PEMERAN else None)); t0 += sc['_dur']
+    for sc in scenes:
+        if not sc.get('_sesudah'):
+            tambah(sc); continue
+        b, tm = sc['_sesudah'], sc['_tm']; n1 = round(tm * FPS); z, _, _ = film.kamera(sc, tm)  # adegan dibagi dua: sebelum dan sesudah berubah wujud
+        tambah(dict(sc, _dur=tm, _nf=n1, _mulut=sc['_mulut'][:n1], _potong=[p for p in sc['_potong'] if p[0] < tm])); tambah(dict(b, _dur=sc['_dur'] - tm, _nf=sc['_nf'] - n1, _mulut=sc['_mulut'][n1:] or sc['_mulut'][-1:], _potong=[(0, z, False)], fx='none'))
     f = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False); json.dump({'fps': FPS, 'gerak': 1 if os.environ.get('GERAK') == '30' else 2, 'karakter': C, 'layar': {'w': W, 'h': H, 'sk': SK, 'x': X0, 'y': Y0, 'vw': VW, 'vh': VH} if DATAR else None, 'adegan': adegan}, f); f.close()
     p = subprocess.Popen(['node', os.path.join(SINI, 'render.cjs'), f.name], stdout=subprocess.PIPE); wr = rgb(C['baju']); jumlah = sum(a['nf'] for a in adegan); n = 0
 
     def lukis(ctx, sc, si, t, gt, nama, awal=None):
         nonlocal n
+        if sc.get('_sesudah') and t >= sc['_tm']:
+            sc = dict(sc['_sesudah'], wujud=sc['wujud'], _tm=sc['_tm'])
         k = p.stdout.read(4)
         if len(k) < 4:
             p.kill()

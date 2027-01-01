@@ -24,6 +24,45 @@ GERAK = ('walk', 'run', 'jump', 'fall', 'dance', 'sleep', 'shiver', 'celebrate')
 KAMI = r'aku|saya|kami|kita|mereka|kamu|\w+ku|i|we|us|they|you|my'
 
 
+# Berubah wujud di tengah cerita: putri menjadi keong emas, lalu kembali menjadi putri
+NAMA = {'snail': r'(?:keong|siput)(?: (?:mas|emas|ajaib))?|(?:golden )?snail', 'monkey': r'(?:lutung|kera|monyet)(?: hitam)?|monkey', 'frog': r'katak|kodok|frog', 'bird': r'burung|bird', 'fish': r'ikan(?: mas| emas)?|(?:gold)?fish',
+        'dragon': r'naga|dragon', 'goose': r'angsa|swan|goose', 'mouse': r'tikus|mouse', 'cat': r'kucing|cat', 'dog': r'anjing|dog', 'donkey': r'keledai|donkey', 'prince': r'pangeran|prince', 'princess': r'(?:putri|puteri)(?: cantik)?|(?:beautiful )?princess',
+        'giant': r'raksasa|giant', 'old_woman': r'nenek(?: tua)?|old woman', 'puppet': r'boneka kayu|puppet'}
+UBAH = r'(?:berubah|menjelma|diubah|mengubah\w*|menyihir\w*|disihir|dikutuk|mengutuk\w*|kembali|turn\w*|transform\w*|chang\w*|becom\w*|became)'
+BELUM = r'akan|tolong|ubahlah|bagaimana|ingin|mau|bisa|bisakah|kalau|jika|agar|supaya|harus|hampir|will|would|please|how|if|want\w*|can|could|must|should|to be'
+
+
+def berubah(v):
+    """Isi adegan yang menceritakan perubahan wujud, lalu pakai wujud barunya di adegan sesudahnya sampai ia kembali."""
+    cast = v.get('cast') or []; asal = {c['figure']: c for c in cast}; kini = {}  # kini: wujud asal -> wujud sekarang
+    for s in v['scenes']:
+        say, wujud = str(s['say']), None
+        m = re.search(UBAH + r'\W+(?:\w+\W+){0,5}?(?:menjadi|jadi|into|in to|back into|a|an)\s+(?:se(?:ekor|orang|buah)\s+|an?\s+)?(?P<w>' + '|'.join(f'(?P<{k}>{p})' for k, p in NAMA.items()) + r')(?!\w)', say, re.I)
+        for k in ('star', 'other'):  # yang sudah berubah tetap tampil dengan wujud barunya
+            s[k] = kini.get(s[k], s[k])
+        if s['star'] == s['other']:
+            s['other'] = 'none'
+        if not m or _ada(BELUM, say[:m.start('w')]):
+            continue
+        jadi = next(k for k in NAMA if m.group(k)); lama = next((a for a, b in kini.items() if b in (s['star'], s['other'])), None)
+        if lama and jadi == lama:  # kembali ke wujud semula
+            dari, balik = kini.pop(lama), True
+        else:
+            bicara = s['star'] if s['speaker'] == 'star' else s['other'] if s['speaker'] == 'other' else None
+            calon = [k for k in (s['star'], s['other']) if k in asal and k not in (jadi, 'witch') and k != bicara] or [k for k in (s['star'], s['other']) if k in asal and k != jadi and k == bicara and _ada(r'aku|saya|i', say)]
+            if len(calon) > 1:
+                calon = [k for k in calon if _ada(re.escape(asal[k]['kunci']) + '|' + NAMA.get(k, re.escape(DAFTAR[k]['nama'])), say[:m.start('w')])] or calon
+            if len(calon) != 1 or jadi in (s['star'], s['other']):
+                continue
+            dari, balik = calon[0], False; kini[dari] = jadi
+            if jadi not in asal:
+                n = m.group('w').title(); asal[jadi] = {'name': n, 'figure': jadi, 'kunci': _kunci(n)}; cast.append(asal[jadi])
+            asal[jadi]['suara_dari'] = dari
+        s['wujud'] = {'siapa': 'star' if s['star'] == dari else 'other', 'jadi': jadi, 'kata': m.group('w').split()[0]}
+        if s['star'] == dari and str(s.get('action')).lower() in ('fall', 'sleep', 'walk', 'run'):
+            s['action'] = 'shiver'
+
+
 def _ada(pola, teks):
     return bool(re.search(r'(?<!\w)(?:' + pola + r')(?!\w)', str(teks or ''), re.I))
 
@@ -143,6 +182,8 @@ def pasang(v, serial=False, ajaib=False):
             star, other = other, 'friend' if serial else 'none'; s['expression'], s['other_expression'] = s.get('other_expression'), s.get('expression')
         s['star'], s['other'], s['speaker'] = star, other, sp
         cocokkan(s, ajaib); tampil += star in ada or other in ada
+    if cast:
+        berubah(v)
     return tampil / max(1, len(v['scenes']))
 
 
@@ -152,4 +193,7 @@ def suara(cast, bahasa, dipakai):
     for c in cast:
         pilih = SUARA['id' if bahasa == 'id' else 'en'][DAFTAR[c['figure']]['suara']]
         out[c['figure']] = next((s for s in pilih if s not in habis), pilih[len(out) % len(pilih)]); habis.add(out[c['figure']])
+    for c in cast:  # wujud baru memakai suara orang yang sama
+        if c.get('suara_dari') in out:
+            out[c['figure']] = out[c['suara_dari']]
     return out
