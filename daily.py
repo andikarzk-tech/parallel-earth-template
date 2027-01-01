@@ -112,7 +112,7 @@ if LANG == 'id':
                  'casual everyday Indonesian (kamu, short spoken sentences), never in English.'
                  + ('' if NICHE_MODE else ' "title" is always shaped "Bagaimana kalau ...?" and "next_topic" is the topic after "Bagaimana kalau".') +
                  '\n- Keep "art" and "bg" in English, they are never shown. Keep every code in English exactly as listed: type, who, mood, accent, style, place, event, target, focus, cam, fx, prop, action.'
-                 '\n- Every scene has exactly ONE line by ONE host: 6 to 12 words in scene 1, 11 to 17 words in the others. Terra and Para alternate from scene to scene. 7 or 8 scenes, 85 to 120 words in total.'
+                 '\n- Every scene has exactly ONE line by ONE host: 6 to 10 words in scene 1, 9 to 13 words in the others. Terra and Para alternate from scene to scene. 7 or 8 scenes, 65 to 90 words in total.'
                  '\n- A text-to-speech voice reads "text": spell numbers, units and symbols as words ("seribu enam ratus kilometer", "lima detik"), no abbreviations, no emoji.'
                  f'\n- The brand scene is the LAST scene. Its single line, by Para, teases the next topic and ends with "Ikuti {BRAND} ya!". Its "head" starts with "BERIKUTNYA". No cta scene.'
                  '\n- Use the metric system and examples people in Indonesia know.')
@@ -400,7 +400,7 @@ def polish(models, cfg):
     """Second Gemini pass: retention + fact check. Falls back to the original on any problem."""
     keep = {k: cfg.get(k) for k in ('next_topic', 'accent', 'style')}
     try:
-        bahasa = '\nThe script is in Indonesian: keep every viewer-facing text in natural casual Indonesian, spell numbers as words, and keep exactly ONE line per scene.' if LANG == 'id' else ''
+        bahasa = '\nThe script is in Indonesian: 65 to 90 spoken words in total instead of 80-120, keep every viewer-facing text in natural casual Indonesian, spell numbers as words, and keep exactly ONE line per scene.' if LANG == 'id' else ''
         better = try_models(models[:3], EDITOR.replace('Parallel Earth', BRAND).replace('science fact-checker', 'fact-checker' if NICHE_MODE else 'science fact-checker') + bahasa + '\n\n' + json.dumps(cfg, ensure_ascii=False))
         if better and len(better.get('scenes', [])) == len(cfg['scenes']):
             better.update({k: v for k, v in keep.items() if v})
@@ -462,7 +462,7 @@ def validate(cfg):
     for s in sc:
         assert isinstance(s, dict) and s.get('type') and scene_text(s).strip(), 'scene missing type/lines'
     words = sum(len(scene_text(s).split()) for s in sc)
-    assert 70 <= words <= 130, f'narration length {words} words'
+    assert (50 if LANG == 'id' else 70) <= words <= (105 if LANG == 'id' else 130), f'narration length {words} words'
     assert cfg.get('title'), 'missing title'
 
 

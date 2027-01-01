@@ -156,8 +156,8 @@ def gambar_acuan(karakter, keluar):
 # ------------------------------------------------------------ langkah 1: kirim paket
 def naskah(D, n):
     """Naskah biasa, tapi jumlah adegannya pas dengan jumlah klip dan tiap adegan punya kalimat bidikan."""
-    D.SC_MIN = D.SC_MAX = n; D.DURATION = n * 7; D.WORDS_MIN, D.WORDS_MAX = n * 14, n * 20; asli = D.build_prompt
-    D.build_prompt = lambda *a: asli(*a) + (f'\nEXTRA RULES: exactly {n} scenes. Every "say" has 14 to 20 words, because each scene is one 8-second clip. Add one more field to every scene: '
+    D.SC_MIN = D.SC_MAX = n; D.DURATION = n * 7; D.WORDS_MIN, D.WORDS_MAX = (n * 11, n * 15) if D.LANG == 'id' else (n * 14, n * 20); asli = D.build_prompt
+    D.build_prompt = lambda *a: asli(*a) + (f'\nEXTRA RULES: exactly {n} scenes. Every "say" has {D.WORDS_MIN // n} to {D.WORDS_MAX // n} words, because each scene is one 8-second clip. Add one more field to every scene: '
                                             '"shot": one English sentence (15 to 30 words) that describes the visible action from start to end for a video generator. Describe only what is seen. '
                                             'No camera words, no spoken words. Never mention signs, labels, screens with text, writing or icons. "sign" is always empty. No brands, no real people. Call the host "the main character".')
     return D.ask_gemini(1, D.done_titles())[0]

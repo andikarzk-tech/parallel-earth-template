@@ -37,14 +37,15 @@ try:
     DURATION = max(20, min(90, int(CH.get('duration') or 30)))
 except (TypeError, ValueError):
     DURATION = 30
-WORDS_MIN, WORDS_MAX = int(DURATION * 2.3), int(DURATION * 3.0)
+LAJU = (1.65, 1.95) if str(CH.get('language') or 'en').lower() == 'id' else (2.3, 3.0)  # kata per detik termasuk jeda. Suara Gemini berbahasa Indonesia terukur lebih pelan daripada Kokoro
+WORDS_MIN, WORDS_MAX = int(DURATION * LAJU[0]), int(DURATION * LAJU[1])
 SC_MIN = max(4, round(DURATION / 6))
 SC_MAX = max(SC_MIN + 1, round(DURATION / 4.5))
 CHARACTER = CH.get('character') if isinstance(CH.get('character'), dict) else {}
 if str(CH.get('render') or '2d').lower() == '3d' and not CHARACTER.get('gambar'):  # gambar unggahan hanya bisa 2D
     sys.path.insert(0, os.path.join(ROOT, 'mesin3d'))
     import film3d as engine  # noqa: E402,F811
-    DURATION = min(DURATION, 60); WORDS_MIN, WORDS_MAX = int(DURATION * 2.3), int(DURATION * 3.0)  # render 3D jauh lebih lama
+    DURATION = min(DURATION, 60); WORDS_MIN, WORDS_MAX = int(DURATION * LAJU[0]), int(DURATION * LAJU[1])  # render 3D jauh lebih lama
     SC_MIN = max(4, round(DURATION / 6)); SC_MAX = max(SC_MIN + 1, round(DURATION / 4.5))
 MOOD = CH.get('music') if CH.get('music') in ('ceria', 'santai', 'tanpa') else 'ceria'
 _P = CH.get('product') if isinstance(CH.get('product'), dict) else {}
