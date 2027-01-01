@@ -33,7 +33,9 @@ TEMPAT = {
     'kamar': ('bedroom', 'kamar', 'bed', 'tidur', 'kos'), 'dapur': ('kitchen', 'dapur', 'cook', 'masak', 'restaurant', 'warung', 'makan'),
     'kantor': ('office', 'kantor', 'work', 'kerja', 'meeting', 'desk'), 'sekolah': ('school', 'sekolah', 'class', 'kelas', 'campus', 'kampus', 'library'),
     'toko': ('shop', 'store', 'toko', 'mall', 'market', 'pasar', 'minimarket', 'supermarket'),
-    'taman': ('park', 'taman', 'garden', 'kebun', 'beach', 'pantai', 'forest', 'field'),
+    'taman': ('park', 'taman', 'garden', 'kebun', 'field'),
+    'hutan': ('forest', 'hutan', 'jungle', 'woods'), 'istana': ('castle', 'palace', 'istana', 'kerajaan', 'throne'), 'desa': ('village', 'desa', 'kampung', 'hut', 'farm'),
+    'laut': ('beach', 'pantai', 'laut', 'ocean', 'seaside', 'island', 'pulau'), 'gua': ('cave', 'gua', 'cavern'),
     'jalan': ('street', 'jalan', 'road', 'city', 'kota', 'bus', 'station', 'traffic', 'outdoor'), 'tamu': ()}
 MALAM = ('night', 'malam', 'midnight', 'late', 'dark', 'gelap')
 
@@ -136,6 +138,31 @@ def rak(p, x, y, w, baris, seed, tinggi=150, dagang=False):
                 p.kotak(q, alas - 74, 66, 74, c, 3, False); p.bulat(q + 33, alas - 38, 17, 17, '#ffffff', False); q += 78
 
 
+def pilar(p, x, a, b, w=92):
+    p.kotak(x - w / 2, a, w, b - a, '#f3ead7', 6)
+    for i in (-1, 0, 1):
+        p.kotak(x + i * w * .27 - 4, a + 40, 8, b - a - 80, '#dccfb4', 4, False)
+    p.kotak(x - w * .68, a - 6, w * 1.36, 44, '#e3b04b', 8); p.kotak(x - w * .68, b - 40, w * 1.36, 44, '#e3b04b', 8)
+
+
+def rumah_desa(p, x, y, s, dinding, atap):
+    p.kotak(x - 130 * s, y - 190 * s, 260 * s, 190 * s, dinding, 6)
+    for i in range(1, 6):
+        p.kotak(x - 130 * s + i * 43 * s, y - 186 * s, 5 * s, 182 * s, '#a87a45', 0, False)
+    p.kotak(x - 36 * s, y - 130 * s, 72 * s, 130 * s, '#854f0b', 6); p.kotak(x + 58 * s, y - 130 * s, 50 * s, 54 * s, '#fac775' if p.malam else '#5b3a1e', 4)
+    p.poli(atap, (x - 185 * s, y - 176 * s), (x + 185 * s, y - 176 * s), (x + 92 * s, y - 330 * s), (x - 92 * s, y - 330 * s))
+    for i in range(3):
+        p.kotak(x - (150 - i * 30) * s, y - (214 + i * 42) * s, (300 - i * 60) * s, 7 * s, '#8a5a1c', 3, False)
+
+
+def kelapa(p, x, y, s=1, arah=1):
+    p.tali(x, y, x + 60 * s * arah, y - 430 * s, 30 * s, '#a8702a', -30 * s * arah, 0); a, b = x + 60 * s * arah, y - 430 * s
+    for dx, dy, lx in ((-190, 40, -30), (190, 40, 30), (-150, -70, -20), (150, -70, 20), (-90, 130, -50), (90, 130, 50), (0, -120, 30)):
+        p.tali(a, b, a + dx * s, b + dy * s, 34 * s, '#4f8a1c' if dy > 0 else '#639922', 0, -46 * s)
+    for dx in (-22, 20, 0):
+        p.bulat(a + dx * s, b + 22 * s, 20 * s, 20 * s, '#854f0b')
+
+
 def latar(ctx, gaya, tempat='tamu', malam=False, seed=1, kasur=True, matahari=True):
     p = Pena(ctx, gaya, malam)
     if tempat == 'tamu':
@@ -183,6 +210,84 @@ def latar(ctx, gaya, tempat='tamu', malam=False, seed=1, kasur=True, matahari=Tr
         for i in range(8):
             p.kotak(i * 140 - 20, 520, 140, 130, '#e24b4a' if i % 2 else '#ffffff', 0, False); p.bulat(i * 140 + 50, 650, 70, 44, '#e24b4a' if i % 2 else '#ffffff', False)
         rak(p, 50, 740, 420, 3, seed + 3, 180, True); rak(p, 610, 740, 420, 3, seed + 8, 180, True)
+    elif tempat == 'hutan':
+        p.dasar('#cfe6bf', '#7fa552', 1215); r = random.Random(seed)
+        for x in (40, 190, 330, 480, 620, 760, 900, 1040):  # batang jauh, makin pucat
+            p.kotak(x - 20, 380, 40, 860, '#a9c79a', 4, False)
+        for x, y, a in ((-20, 330, 210), (190, 250, 240), (430, 300, 220), (660, 240, 240), (890, 310, 220), (1100, 260, 220)):
+            p.bulat(x, y, a, a * .72, '#9cc384', False)
+        for i, x in enumerate((90, 420, 740, 1000)):
+            p.bulat(x, 1225, 170, 62, '#8db864' if i % 2 else '#98c270', False)
+        for x, w, c in ((70, 104, '#8a5a2b'), (985, 118, '#7a4c20'), (300, 58, '#9a6a38'), (792, 62, '#93612f')):
+            b = 1300 if w > 90 else 1240
+            p.poli(c, (x - w * .42, 300), (x + w * .42, 300), (x + w * .52, b - 60), (x + w * .9, b), (x - w * .9, b), (x - w * .52, b - 60))
+            if w > 90:
+                p.bulat(x + 4, 900, 17, 25, '#4f2f12', False)
+        for x, y, a, c in ((-10, 420, 210, '#4f8a1c'), (150, 330, 190, '#639922'), (1080, 400, 220, '#3b6d11'), (930, 320, 190, '#5b9420'), (340, 270, 170, '#73a936'), (760, 260, 180, '#6a9f2c'), (550, 210, 190, '#5b9420')):
+            p.bulat(x, y, a, a * .74, c)
+        for x, y, s in ((210, 1330, 1), (890, 1340, 1.15)):  # jamur
+            p.kotak(x - 12 * s, y - 42 * s, 24 * s, 44 * s, '#faeeda', 8); p.bulat(x, y - 46 * s, 40 * s, 25 * s, '#e24b4a'); p.bulat(x - 14 * s, y - 52 * s, 6 * s, 5 * s, '#ffffff', False); p.bulat(x + 12 * s, y - 46 * s, 7 * s, 5 * s, '#ffffff', False)
+        for _ in range(16):
+            x, y = r.randint(10, 1070), r.randint(1440, 1840); p.tali(x, y, x - 8, y - 30, 7, '#4f8a1c'); p.tali(x, y, x + 9, y - 26, 7, '#5b9420')
+    elif tempat == 'istana':
+        p.dasar('#ecdcc0', '#d8b98e', plin='#e3b04b')
+        for i in range(6):
+            p.kotak(-20 + i * 190, 1290 + (i % 2) * 120, 190, 120, '#e4caa3', 0, False)
+        for x in (310, 540, 770):  # jendela tinggi berlengkung
+            p.bulat(x, 620, 78, 78, '#ffffff'); p.kotak(x - 78, 620, 156, 330, '#ffffff', 0); p.bulat(x, 622, 60, 60, '#85b7eb' if not malam else '#26215c', False); p.kotak(x - 60, 622, 120, 310, '#85b7eb' if not malam else '#26215c', 0, False); p.kotak(x - 5, 566, 10, 366, '#ffffff', 0, False); p.kotak(x - 60, 760, 120, 10, '#ffffff', 0, False)
+        for x, c in ((425, '#a32d2d'), (655, '#534ab7')):  # panji
+            p.kotak(x - 44, 540, 88, 14, '#e3b04b', 5); p.poli(c, (x - 36, 554), (x + 36, 554), (x + 36, 800), (x, 760), (x - 36, 800)); p.bulat(x, 650, 18, 18, '#fac775', False)
+        p.poli('#c23b3b', (430, 1214), (650, 1214), (900, 1920), (180, 1920)); p.poli('#d85a5a', (452, 1214), (628, 1214), (840, 1920), (240, 1920))
+        p.kotak(690, 1180, 300, 50, '#e9dcc4', 6); p.kotak(740, 800, 200, 390, '#e3b04b', 40); p.kotak(764, 838, 152, 250, '#a32d2d', 30, False); p.kotak(730, 1070, 220, 46, '#c23b3b', 16); p.kotak(716, 990, 34, 190, '#e3b04b', 12); p.kotak(930, 990, 34, 190, '#e3b04b', 12)
+        for x in (766, 840, 914):
+            p.bulat(x, 798, 20, 20, '#fac775')
+        pilar(p, 110, 380, 1260); pilar(p, 1040, 380, 1260)
+        p.kotak(-20, 330, 1120, 54, '#e3b04b', 0)
+    elif tempat == 'desa':
+        p.dasar('#b9e0f5', '#a8c66c', 1215)
+        if matahari:
+            p.L.bulat(560, 560, 70, 70, p.w('#fac775') if not malam else (.98, .93, .72), gaya == 'coret')
+        awan(p, 230, 560, 1.1); awan(p, 850, 640, 1)
+        p.poli('#9db8cf', (120, 1215), (430, 800), (740, 1215)); p.poli('#8aa9c4', (480, 1215), (820, 860), (1150, 1215)); p.poli('#ffffff', (372, 878), (430, 800), (490, 880), (456, 866), (430, 890), (404, 866))
+        for i, c in enumerate(('#c8d977', '#b4cf62', '#9fc04f')):  # sawah berundak
+            p.kotak(-20, 1130 + i * 30, 1120, 34, c, 0, False)
+        rumah_desa(p, 190, 1260, 1.05, '#d9ae6c', '#9a6a2a'); rumah_desa(p, 905, 1250, .92, '#cf9f5c', '#865a20'); kelapa(p, 470, 1235, .8); kelapa(p, 690, 1225, .62, -1)
+        for x in range(-10, 1100, 74):
+            if not 380 < x < 700:
+                p.kotak(x, 1236, 16, 96, '#a8702a', 4)
+        for a in (-20, 700):
+            p.kotak(a, 1262, 400, 14, '#ba7f35', 4); p.kotak(a, 1300, 400, 14, '#ba7f35', 4)
+        p.poli('#e3c98f', (470, 1250), (620, 1250), (980, 1920), (100, 1920))
+    elif tempat == 'laut':
+        p.dasar('#a5dbf5', '#f3dca4', 1235)
+        if matahari:
+            p.L.bulat(830, 590, 76, 76, p.w('#fac775') if not malam else (.98, .93, .72), gaya == 'coret')
+        awan(p, 300, 560, 1.2); awan(p, 620, 680, .8); p.kotak(-20, 960, 1120, 285, '#3f9fd8', 0, False); p.kotak(-20, 1090, 1120, 155, '#58b4e4', 0, False)
+        p.bulat(880, 965, 150, 56, '#6fa75a', False); p.bulat(1010, 965, 120, 40, '#5d964a', False); p.kotak(700, 960, 400, 60, '#3f9fd8', 0, False)
+        for i, (x, y) in enumerate(((120, 1020), (420, 1050), (720, 1030), (250, 1130), (590, 1150), (940, 1120))):
+            p.kotak(x, y, 110, 9, '#cfeefb', 5, False)
+        for i in range(8):
+            p.bulat(-10 + i * 156, 1238, 92, 24, '#ffffff', False)
+        p.poli('#a8632a', (360, 1010), (640, 1010), (590, 1078), (410, 1078)); p.kotak(494, 800, 12, 214, '#854f0b', 3); p.poli('#ffffff', (512, 812), (512, 980), (640, 980)); p.poli('#e24b4a', (488, 840), (488, 980), (392, 980))
+        kelapa(p, 70, 1330, 1.15); p.bulat(70, 1340, 120, 26, '#e6c985', False)
+        for x, y, c in ((880, 1480, '#ed93b1'), (190, 1620, '#ef9f27'), (700, 1760, '#ffffff'), (930, 1330, '#ffffff')):
+            p.bulat(x, y, 26, 18, c); p.tali(x, y + 14, x, y - 10, 4, '#d4a05a')
+        p.L.gambar(); bentuk = [(830 + 46 * (1 if i % 2 == 0 else .45) * math.sin(i * math.pi / 5), 1620 - 30 * (1 if i % 2 == 0 else .45) * math.cos(i * math.pi / 5)) for i in range(10)]; p.poli('#d85a30', *bentuk)
+    elif tempat == 'gua':
+        p.dasar('#6d6488', '#8b7a78', 1225)
+        p.bulat(560, 880, 420, 420, '#7d749b', False); p.bulat(560, 900, 290, 310, '#9289b0', False)
+        p.bulat(800, 950, 150, 190, '#fdf0c4', False); p.kotak(650, 950, 300, 276, '#fdf0c4', 0, False); p.bulat(800, 980, 116, 150, '#bfe6f7' if not malam else '#26215c', False); p.kotak(684, 980, 232, 246, '#bfe6f7' if not malam else '#26215c', 0, False); p.bulat(760, 1226, 110, 40, '#8fbf6a', False)
+        for x, w, h, c in ((40, 130, 420, '#564e70'), (190, 90, 260, '#5f567a'), (330, 120, 340, '#564e70'), (480, 70, 200, '#5f567a'), (620, 110, 300, '#564e70'), (770, 80, 210, '#5f567a'), (900, 130, 380, '#564e70'), (1040, 110, 300, '#5f567a')):
+            p.poli(c, (x - w / 2, 380), (x + w / 2, 380), (x + 6, 380 + h), (x - 6, 380 + h))
+        p.kotak(-20, -20, 1120, 420, '#564e70', 0, False)
+        for x, w, h in ((60, 150, 230), (200, 90, 130), (1000, 170, 270), (870, 80, 120)):
+            p.poli('#645b7f', (x - w / 2, 1300), (x - 8, 1300 - h), (x + 8, 1300 - h), (x + w / 2, 1300))
+        for x, y, s, c in ((300, 1270, 1, '#5fd8d2'), (110, 1345, .8, '#b79cf0'), (960, 1350, 1, '#f09cc8'), (560, 1235, .6, '#8fe08a')):  # kristal
+            for dx, h, w in ((-30, 74, 26), (28, 86, 28), (0, 122, 34)):
+                a = x + dx * s; p.poli(c, (a - w * s / 2, y), (a - w * s / 2, y - h * s * .72), (a, y - h * s), (a + w * s / 2, y - h * s * .72), (a + w * s / 2, y)); p.L.isi(poli((a - w * s * .2, y - 6), (a - w * s * .2, y - h * s * .7), (a, y - h * s * .9), (a, y - 6)), campur(p.w(c), WHITE, .4), False)
+        r = random.Random(seed)
+        for _ in range(12):
+            x, y = r.randint(10, 1070), r.randint(1460, 1840); p.bulat(x, y, r.randint(18, 40), r.randint(9, 16), '#7a6a69', False)
     elif tempat == 'taman':
         p.dasar('#a9d6f5', '#8cbf5a', 1200)
         if matahari:

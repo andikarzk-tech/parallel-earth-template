@@ -6,6 +6,8 @@ import json
 import os
 import re
 
+import dongeng
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 BERKAS = os.environ.get('SERIAL_FILE') or os.path.join(ROOT, 'serial.json')
 SIMPAN = 60  # episode yang diingat
@@ -23,11 +25,12 @@ def baca():
 def rencana(ch):
     """Nomor episode berikutnya dan tugasnya dalam musim itu."""
     garis = [str(c) for c in ch.get('categories') or [] if str(c).strip()]
-    garis = garis if len(garis) >= 6 else []
-    n, lalu = len(garis) or 12, baca()
+    dari_dongeng = dongeng.aktif(ch)
+    garis = garis if len(garis) >= 6 and not dari_dongeng else []
+    n, lalu = dongeng.BAGIAN if dari_dongeng else len(garis) or 12, baca()
     no = (lalu[-1]['no'] if lalu else 0) + 1
     musim, ke = (no - 1) // n + 1, (no - 1) % n + 1
-    return {'no': no, 'musim': musim, 'ke': ke, 'dari': n, 'akhir': ke == n, 'garis': garis[ke - 1] if musim == 1 and garis else '', 'semua': garis if musim == 1 else []}
+    return {'no': no, 'musim': musim, 'ke': ke, 'dari': n, 'akhir': ke == n, 'dongeng': dongeng.ke(ch, musim - 1) if dari_dongeng else None, 'garis': garis[ke - 1] if musim == 1 and garis else '', 'semua': garis if musim == 1 else []}
 
 
 def perintah(ch, r):
@@ -39,7 +42,10 @@ def perintah(ch, r):
     tugas = (f'Plan for this episode: {r["garis"]}' if r['garis'] else
              f'There is no written plan for this episode. Invent the next step of the same adventure. Season {r["musim"]} '
              + ('starts now: a fresh goal and a new place in the same world.' if r['ke'] == 1 else f'is at part {r["ke"]} of {r["dari"]}.'))
-    akhir = ('This is the SEASON FINALE: solve the big goal of the season in a satisfying way, then open one small new mystery in the last scene.' if r['akhir'] else
+    if r.get('dongeng'):
+        tugas = dongeng.tugas_serial(r['dongeng'], r['ke'], 'id' if ch.get('language') == 'id' else 'en')
+    akhir = ('This is the LAST PART of this tale. After the ending, the last scene shows the magic book opening at a new glowing page, without naming the next tale.' if r['akhir'] and r.get('dongeng') else
+             'This is the SEASON FINALE: solve the big goal of the season in a satisfying way, then open one small new mystery in the last scene.' if r['akhir'] else
              'The episode solves one small problem, but the LAST scene stops at an exciting new question or danger (cliffhanger).')
     return (f'\n\nSERIES MEMORY (stay consistent with it, never contradict or repeat it):\n'
             f'- Main character (the host, also "host" in "speaker"): {a}. Best friend ("other": "friend"): {b}. Always call them by these names. '

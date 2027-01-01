@@ -1,9 +1,9 @@
 // Menyusun satu adegan 3D: latar, tokoh, tokoh kedua, barang, papan tulisan, kasur, dan efek. Aturan letaknya mengikuti film.py (2D).
 import * as THREE from 'three';
 import { buat, kursi, laptop } from './figur3d.js';
-import { alat, dunia } from './dunia3d.js';
+import { LUAR, alat, dunia } from './dunia3d.js';
 const { sin, cos, max, min, PI, abs } = Math, TAU = 2 * PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
-export const TEMPAT = { kamar: ['bedroom', 'kamar', 'bed', 'tidur', 'kos'], dapur: ['kitchen', 'dapur', 'cook', 'masak', 'restaurant', 'warung', 'makan'], kantor: ['office', 'kantor', 'work', 'kerja', 'meeting', 'desk'], sekolah: ['school', 'sekolah', 'class', 'kelas', 'campus', 'kampus', 'library'], toko: ['shop', 'store', 'toko', 'mall', 'market', 'pasar', 'minimarket', 'supermarket'], taman: ['park', 'taman', 'garden', 'kebun', 'beach', 'pantai', 'forest', 'field'], jalan: ['street', 'jalan', 'road', 'city', 'kota', 'bus', 'station', 'traffic', 'outdoor'], tamu: [] };
+export const TEMPAT = { kamar: ['bedroom', 'kamar', 'bed', 'tidur', 'kos'], dapur: ['kitchen', 'dapur', 'cook', 'masak', 'restaurant', 'warung', 'makan'], kantor: ['office', 'kantor', 'work', 'kerja', 'meeting', 'desk'], sekolah: ['school', 'sekolah', 'class', 'kelas', 'campus', 'kampus', 'library'], toko: ['shop', 'store', 'toko', 'mall', 'market', 'pasar', 'minimarket', 'supermarket'], taman: ['park', 'taman', 'garden', 'kebun', 'field'], hutan: ['forest', 'hutan', 'jungle', 'woods'], istana: ['castle', 'palace', 'istana', 'kerajaan', 'throne'], desa: ['village', 'desa', 'kampung', 'hut', 'farm'], laut: ['beach', 'pantai', 'laut', 'ocean', 'seaside', 'island', 'pulau'], gua: ['cave', 'gua', 'cavern'], jalan: ['street', 'jalan', 'road', 'city', 'kota', 'bus', 'station', 'traffic', 'outdoor'], tamu: [] };
 export function pilihTempat(s) { const t = String(s || '').toLowerCase(); return [Object.keys(TEMPAT).find(k => TEMPAT[k].some(a => t.includes(a))) || 'tamu', ['night', 'malam', 'midnight', 'late', 'dark', 'gelap'].some(a => t.includes(a))]; }
 const HURUF = { mini: 'Lilita One', datar: 'Poppins ExtraBold', kertas: 'Paytone One', coret: 'Patrick Hand' }, PEGANG = ['phone', 'coffee', 'wallet', 'money'], hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255);
 const pantul = (x, s = 1.6) => { x = min(1, max(0, x)) - 1; return 1 + (s + 1) * x ** 3 + s * x ** 2; };
@@ -61,7 +61,7 @@ export function efek(jenis, gaya, seed) {
 // sc: setting, expression, action, prop, other, other_expression, fx, sign, dur, _baru. si = urutan adegan
 export function susun(sc, si, C, seed = 7) {
   const [tempat, malam] = pilihTempat(sc.setting), d = sc.dur || 4, S = new THREE.Scene(); let aksi = sc.action || 'idle'; const prop = sc.prop || 'none', tidur = aksi === 'sleep' || prop === 'bed'; if (tidur) aksi = 'sleep';
-  const dua = !tidur && sc.other && sc.other !== 'none', benda = ['food', 'laptop', 'alarm'].includes(prop) && !['type', 'sleep'].includes(aksi), papan = prop === 'none' && !['sleep', 'fall'].includes(aksi) ? sc.sign || '' : '', luar = tempat === 'taman' || tempat === 'jalan', jalan0 = ['walk', 'run'].includes(aksi);
+  const dua = !tidur && sc.other && sc.other !== 'none', benda = ['food', 'laptop', 'alarm'].includes(prop) && !['type', 'sleep'].includes(aksi), papan = prop === 'none' && !['sleep', 'fall'].includes(aksi) ? sc.sign || '' : '', luar = LUAR.includes(tempat), jalan0 = ['walk', 'run'].includes(aksi);
   let datang = 0, laju = 0, arah = 1; if (jalan0) { if (benda) aksi = 'idle'; else if (dua) datang = min(1.5, d * .45); else { arah = si % 2 ? -1 : 1; } }
   const jalan = ['walk', 'run'].includes(aksi), D = dunia(tempat, { gaya: C.gaya, malam, seed, kasur: !tidur, geser: jalan && luar && !dua }); S.add(D); const u = D.userData;
   S.background = u.latar.isTexture ? u.latar : new THREE.Color(u.latar); S.environmentIntensity = u.lingkungan; S.fog = u.kabut;

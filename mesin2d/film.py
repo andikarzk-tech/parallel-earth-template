@@ -443,10 +443,10 @@ def siapkan(scenes):
 
 
 def buat_latar(sc, gaya, simpan):
-    tempat, malam = pilih_tempat(sc.get('setting')); sc['_malam'], sc['_luar'] = malam, tempat in ('jalan', 'taman', 'toko'); tidur = sc['action'] == 'sleep'; geser = sc['_luar'] and sc['action'] in ('walk', 'run'); k = (tempat, malam, tidur, geser)
+    tempat, malam = pilih_tempat(sc.get('setting')); sc['_malam'], sc['_luar'] = malam, tempat in ('jalan', 'taman', 'toko', 'hutan', 'desa', 'laut'); tidur = sc['action'] == 'sleep'; geser = sc['_luar'] and sc['action'] in ('walk', 'run'); k = (tempat, malam, tidur, geser)
     if k not in simpan:
         s = cairo.ImageSurface(cairo.FORMAT_RGB24, PW, PH); latar(cairo.Context(s), gaya, tempat, malam, int(hashlib.md5(str(k[:2]).encode()).hexdigest()[:4], 16), kasur=not tidur, matahari=not geser and not DATAR); simpan[k] = s
-    sc['_latar'] = simpan[k]; sc['_surya'] = DATAR and tempat == 'taman' and not geser  # latar mendatar dicerminkan ke samping, jadi mataharinya digambar terpisah
+    sc['_latar'] = simpan[k]; sc['_surya'] = DATAR and tempat in ('taman', 'desa', 'laut') and not geser  # latar mendatar dicerminkan ke samping, jadi mataharinya digambar terpisah
 
 
 def bacakan(scenes, tts, suara, cepat, log=print):

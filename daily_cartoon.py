@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(ROOT, 'mesin2d'))
 import film  # noqa: E402
 import hasil  # noqa: E402
 import serial  # noqa: E402
+import dongeng  # noqa: E402
 
 engine = film  # pembuat video; daftar ekspresi, benda, dan gerak selalu dari film
 
@@ -32,8 +33,8 @@ THEMES = ('humor', 'edu', 'belajar', 'ad', 'story', 'serial')
 THEME = str(CH.get('theme') or 'humor').lower()
 if THEME not in THEMES:
     THEME = 'humor'
-TINGKAT = CH.get('level') if CH.get('level') in ('anak', 'remaja', 'umum') else 'umum'  # hanya untuk tema belajar dan serial
-ANAK = THEME in ('belajar', 'serial') and TINGKAT == 'anak'
+TINGKAT = CH.get('level') if CH.get('level') in ('anak', 'remaja', 'umum') else 'umum'  # belajar, serial, dan cerita dari dongeng
+ANAK = THEME in ('belajar', 'serial', 'story') and TINGKAT == 'anak'
 try:
     DURATION = max(20, min(90, int(CH.get('duration') or 30)))
 except (TypeError, ValueError):
@@ -193,7 +194,7 @@ THEME_PARTS = {
         'rules': _LEN + """
 - Every scene moves the plot forward with something the viewer can SEE. Use the settings, actions, props and fx to act it out.
 - A real range of emotions, one funny moment, and one clever or kind choice by the characters. Magic and fantasy are welcome when they fit the world.
-- Family-friendly: no violence, weapons, death, romance or cruelty. Danger is exciting but never gruesome. All names and places are original, never from existing films, games or books.""",
+- Family-friendly: no violence, weapons, death, romance or cruelty. Danger is exciting but never gruesome. Every new name and place is original, never from existing films, series, games or books.""",
     },
     'ad': {
         'intro': 'You write short product ad videos (YouTube Shorts / Reels / TikTok) for the brand "{BRAND}".\n'
@@ -334,10 +335,14 @@ def build_prompt(n, cats, avoid):
     if THEME == 'serial':
         pr = pr.replace('{PENONTON}', PELAJAR[TINGKAT].split('.')[0].replace('adult beginners who are new to the subject', 'teenagers and adults') + '.').replace('{CATS}', '').replace('- "title": under 60 chars, curiosity + relatable.\n', '')
         pr += serial.perintah(CH, EPISODE or serial.rencana(CH))
-    if THEME in ('belajar', 'serial'):
+    if THEME in ('story', 'serial'):
+        pr = pr.replace('office, school, shop, park, street.', 'office, school, shop, park, street, forest, castle, village, beach, cave.')
+    if THEME == 'story':
+        pr += dongeng.aturan_cerita(ANAK) if dongeng.aktif(CH) else '\n- All characters, names and plots are original, never from existing films, series, games or books.'
+    if ANAK or THEME in ('belajar', 'serial'):
         pr = pr.replace('{TINGKAT}', PELAJAR[TINGKAT]).replace('"title": under 60 chars, curiosity + relatable.', '"title": under 60 chars.')
         if ANAK:  # video khusus anak di YouTube tidak punya kolom komentar
-            pr = pr.replace('"description": 1-2 sentences + a question for the comments.', '"description": 1-2 sentences about ' + ('this episode' if THEME == 'serial' else 'what the child learns') + '. Never ask children to comment, subscribe, follow or buy.')
+            pr = pr.replace('"description": 1-2 sentences + a question for the comments.', '"description": 1-2 sentences about ' + ('this story' if THEME != 'belajar' else 'what the child learns') + '. Never ask children to comment, subscribe, follow or buy.')
     if LANG == 'id':
         pr = (pr.replace('Global English audience.', 'Indonesian audience.')
                 .replace('write the video in English even if the facts are in another language', 'write the video in Indonesian even if the facts are in another language')
@@ -389,6 +394,9 @@ def ask_gemini(n, avoid):
     if THEME == 'belajar':  # materinya berurutan, dari dasar ke lanjut
         mulai = sum(1 for l in open(DONE, encoding='utf-8') if l.strip()) if os.path.exists(DONE) else 0
         cats = [CATS[(mulai + i) % len(CATS)] for i in range(n)]
+    if THEME == 'story' and dongeng.aktif(CH):  # dongeng berikutnya dalam daftar, dihitung dari jumlah video yang sudah jadi
+        mulai = sum(1 for l in open(DONE, encoding='utf-8') if l.strip()) if os.path.exists(DONE) else 0
+        cats = [dongeng.sebut(dongeng.ke(CH, mulai + i), LANG) for i in range(n)]
     while len(cats) < n:
         cats.append(random.choice(CATS))
     prompt = build_prompt(n, cats, avoid)

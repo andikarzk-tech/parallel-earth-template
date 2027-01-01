@@ -58,7 +58,7 @@ Kode gambarnya ada di `mesin2d/`. Huruf di `mesin2d/huruf` berlisensi SIL Open F
 ```
 Bentuk layar: isi `"layar": "horizontal"` untuk 16:9 (video YouTube biasa). Kosong berarti tegak 9:16.
 
-- `humor`: relatable dan lucu (bawaan). `edu`: fakta dan penjelasan. `serial`: kisah bersambung, tokohnya di `"tokoh"` dan `"sahabat"`, ingatan ceritanya di `serial.json`. `belajar`: pelajaran singkat dengan contoh dan kuis, isi juga `"level"`: `anak`, `remaja`, atau `umum`. `story`: cerita pendek beralur. `ad`: iklan produk.
+- `humor`: relatable dan lucu (bawaan). `edu`: fakta dan penjelasan. `serial`: kisah bersambung, tokohnya di `"tokoh"` dan `"sahabat"`, ingatan ceritanya di `serial.json`. Tema `story` dan `serial` bisa memakai `"sumber": "dongeng"` dengan `"dongeng"`: `nusantara`, `dunia`, atau `campuran` (daftarnya di `dongeng.py`). `belajar`: pelajaran singkat dengan contoh dan kuis, isi juga `"level"`: `anak`, `remaja`, atau `umum`. `story`: cerita pendek beralur. `ad`: iklan produk.
 - Iklan memakai hanya fakta dari `product`. Naskah dilarang membuat ulasan, angka, diskon, atau klaim kesehatan yang tidak ada di sana.
 - Video makin panjang, makin lama render di GitHub Actions.
 
