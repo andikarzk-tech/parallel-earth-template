@@ -288,17 +288,20 @@ def ucapkan_rupiah(x):
     return re.sub(r'\brupiah rupiah\b', 'rupiah', x)
 
 
+_DI = re.compile(r'(?<!\w)(di|ke)(mana|sini|sana|situ|atas|bawah|dalam|luar)(?!\w)', re.I)  # "dimana" ditulis terpisah
+
+
 def rapikan_ucapan(v):
     """Naskah bahasa Indonesia: harga dibaca sebagai kata, salah ketik dibetulkan, ajakan tidak berhuruf besar di tengah kalimat."""
     for s in v['scenes']:
-        x = _eja(str(s['say'])); c = PRODUCT['cta']
+        x = _DI.sub(r'\1 \2', _eja(str(s['say']))); c = PRODUCT['cta']
         if c and c[0].isupper() and not (len(c) > 1 and c[1].isupper()):
             x = re.sub(r'(?<=[a-z,] )' + re.escape(c.split()[0]) + r'\b', c.split()[0].lower(), x)
         s['say'] = ucapkan_rupiah(x)
         for k in ('caption', 'sign'):
-            s[k] = _eja(str(s.get(k) or ''))
+            s[k] = _DI.sub(r'\1 \2', _eja(str(s.get(k) or '')))
     for k in ('title', 'description'):
-        v[k] = _eja(str(v.get(k) or ''))
+        v[k] = _DI.sub(r'\1 \2', _eja(str(v.get(k) or '')))
     return v
 
 
@@ -429,7 +432,7 @@ def ask_gemini(n, avoid):
                         tolak += 1; last = 'ad script contains claims that are not in the product facts'; log(f'{model}: naskah ditolak, ada janji yang tidak ada di data produk'); continue
                     vids = jadi
                 if pemeran.aktif(CH) and vids:  # tokoh yang diceritakan harus tampil
-                    bagian = [pemeran.pasang(v, THEME == 'serial') for v in vids]; kurang = .5 if THEME == 'serial' else .6
+                    bagian = [pemeran.pasang(v, THEME == 'serial', THEME == 'serial' and dongeng.aktif(CH)) for v in vids]; kurang = .5 if THEME == 'serial' else .6
                     if dongeng.aktif(CH) and min(bagian) < kurang and tolak < 2:
                         tolak += 1; last = 'the cast is missing from most scenes'; log(f'{model}: naskah ditolak, tokoh dongengnya kurang tampil ({min(bagian):.0%} adegan)'); continue
                 if vids and LANG == 'id':

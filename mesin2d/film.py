@@ -24,7 +24,7 @@ from figur import ACTIONS, EXPRESSIONS, INK, WHITE, garis, karakter, poli, rapik
 from latar import (DATAR, H, LANTAI, PH, PW, SK, VH, VW, W, X0, Y0, Pena, barang, campur, judul_adegan, latar, merek, papan_nama, pilih_tempat, subtitel)
 
 FPS, SR = 30, 24000
-PROPS = ('none', 'alarm', 'phone', 'wallet', 'coffee', 'laptop', 'food', 'money', 'clock', 'bed')
+PROPS = ('none', 'alarm', 'phone', 'wallet', 'coffee', 'laptop', 'food', 'money', 'clock', 'bed', 'book', 'flowers', 'bush')
 OTHERS = ('none', 'boss', 'friend', 'mom', 'cat', 'product')
 FXS = ('none', 'impact', 'speed', 'sparkle', 'rain', 'idea', 'hearts', 'stars', 'fire')
 MODEL_DIR = os.environ.get('BHL_MODEL_DIR', 'models')
@@ -315,6 +315,53 @@ def meja(p, x, w, h, c='#ba7517'):
     p.kotak(x - w / 2, LANTAI - h - 14, w, 34, c, 10)
 
 
+def buku(p, x, t, ajaib):
+    """Buku terbuka. Buku ajaib melayang dan bercahaya, buku biasa terbuka di atas meja."""
+    L, w, s = p.L, p.w, 4.2; y = LANTAI - 300 + 14 * math.sin(t * 2.2) if ajaib else LANTAI - 168
+    if ajaib:
+        s *= max(.05, pantul((t - .1) / .4)); y0 = y - 12 * s
+        for i in range(9):
+            a = math.radians(-64 + 16 * i); q = (34 + 5 * math.sin(t * 5 + i * 1.7) + (8 if i % 2 else 0)) * s; u = .075
+            L.isi(poli((x, y0), (x + q * math.sin(a - u), y0 - q * math.cos(a - u)), (x + q * math.sin(a + u), y0 - q * math.cos(a + u))), campur(w('#fac775'), WHITE, .35 if i % 2 else .1), False)
+    else:
+        meja(p, x, 220, 150)
+    for a in (-1, 1):
+        L.isi(poli((x, y + 3 * s), (x + a * 25 * s, y - 3 * s), (x + a * 25 * s, y - 28 * s), (x, y - 22 * s)), w('#7a3b2e'))
+        L.isi(poli((x, y), (x + a * 22 * s, y - 6 * s), (x + a * 22 * s, y - 27 * s), (x, y - 21 * s)), w('#fff6dc'), False)
+        for i in range(3):
+            k = (5.5 + 5 * i) * s; L.tali(garis(x + a * 4 * s, y - k - 1 * s, x + a * (18 - 4 * (i == 0)) * s, y - k - 4.6 * s), w('#cdb98a'), 1.3 * s, False)
+    L.tali(garis(x, y + 2 * s, x, y - 21 * s), w('#cdb98a'), 1.4 * s, False)
+    if ajaib:
+        for i in range(8):
+            q = (t * (.4 + .05 * (i % 3)) + i / 8) % 1; bintang(L, x + (i - 3.5) * 9 * s * (.5 + q), y - (24 + 42 * q) * s, max(.1, (3.6 + i % 3) * s * math.sin(math.pi * q)), w('#fac775' if i % 2 else '#ffffff'), 4, .28, t)
+
+
+def benda_latar(p, jenis, x, t, seed=1):
+    """Benda besar di belakang tokoh: taman bunga yang tumbuh, atau semak yang bergoyang."""
+    L, w, R = p.L, p.w, random.Random(seed)
+    if jenis == 'flowers':
+        n = max(9, int(VW / 95)); titik = [(X0 + 50 + (VW - 100) * i / (n - 1) + R.uniform(-22, 22), R.uniform(120, 235), R.uniform(-26, 6), R.choice(('#ed93b1', '#fac775', '#e24b4a', '#afa9ec', '#ffffff')), R.random()) for i in range(n)]
+        for xx, tb, dy, c, a in sorted(titik, key=lambda q: q[2]):
+            k = pantul((t - .15 - a * .9) / .5)
+            if k <= .02:
+                continue
+            g = 9 * math.sin(t * 2 + a * 9); yb, ya = LANTAI + dy, LANTAI + dy - tb * k; L.tali(garis(xx, yb, xx + g, ya, 6, 0), w('#3b6d11'), 11)
+            for b in (-1, 1):
+                L.isi(poli((xx, yb - tb * k * .3), (xx + b * 40 * k, yb - tb * k * .52), (xx + b * 12 * k, yb - tb * k * .2)), w('#639922'))
+            r = 21 * k
+            for i in range(6):
+                q = i * math.tau / 6 + .2; L.bulat(xx + g + r * math.cos(q), ya + r * math.sin(q), r * .72, r * .72, w(c))
+            L.bulat(xx + g, ya, r * .68, r * .68, w('#ef9f27' if c != '#fac775' else '#854f0b'), False)
+        return
+    kuat = max(0, math.sin(t * 2.1)) ** .5; g = 15 * kuat * math.sin(t * 31)
+    for dx, dy, r, c, q in ((-112, -62, 84, '#3b6d11', .5), (112, -66, 88, '#3b6d11', .6), (0, -150, 104, '#4d8216', 1), (-62, -74, 92, '#639922', .8), (66, -70, 90, '#639922', .8)):
+        L.bulat(x + dx + g * q, LANTAI - 12 + dy, r, r * .92, w(c))
+    for i in range(7):  # daun beterbangan saat semaknya bergoyang
+        q = (t * .8 + i / 7) % 1; xx, yy = x + (i - 3) * 46 + 50 * math.sin(t * 2 + i), LANTAI - 190 - 190 * math.sin(math.pi * q)
+        if kuat > .2:
+            L.isi(poli((xx - 15, yy), (xx, yy - 9), (xx + 15, yy), (xx, yy + 9)), w('#97c459'), False)
+
+
 def kamera(sc, t):
     """Potongan gambar: lebar -> dekat, dengan dorongan pelan. Hasil: (zoom, x tengah, y tengah)."""
     s = sc['_potong']; i = max(k for k in range(len(s)) if s[k][0] <= t); a, z, dekat = s[i]; b = s[i + 1][0] if i + 1 < len(s) else sc['_dur']
@@ -331,7 +378,7 @@ def rancang(sc, si, C):
         sc['_bs'] = PEMERAN[sc['star']]['besar'] if dua else min(1.06, max(.84, PEMERAN[sc['star']]['besar'])); C = rupa_pemeran(sc['star'], C)
     sc['_C'] = C
     sc['_sk'] = (530 if dua else 680) / tinggi_tokoh(C) * sc['_bs']
-    sc['_x'] = 285 if dua else 420 if benda else 540 if sc['prop'] != 'clock' else 440
+    sc['_x'] = 285 if dua else 420 if benda or sc['prop'] in ('book', 'bush') else 540 if sc['prop'] != 'clock' else 440
     if sc['action'] == 'sleep':
         sc['_sk'] = min(sc['_sk'] * .8, 620 / (C['tinggi'] * 1.75 + C['kepala'] * 1.82)); sc['_x'] = 540 + sc['_sk'] * (C['tinggi'] * 1.75 + C['kepala'] * .82) / 2
     # berjalan: tokoh tampak samping. Di luar ruangan latarnya yang bergeser, di dalam ruangan tokohnya menyeberang.
@@ -348,7 +395,7 @@ def rancang(sc, si, C):
                 sc['_laju'] = min(760, C['tinggi'] * .75 * a * sc['_sk'] * f * 2 / math.pi)
     sc['_yk'] = LANTAI - sc['_sk'] * (C['tinggi'] * 1.75 + C['kepala'] * .82)
     wt = sc['_wt']; g = sc['_grup']; pot = [(0, 1.0, False)]
-    bisa = sc['action'] not in ('walk', 'run', 'fall', 'sleep', 'jump', 'celebrate') and not benda and not dua
+    bisa = sc['action'] not in ('walk', 'run', 'fall', 'sleep', 'jump', 'celebrate') and not benda and not dua and sc['prop'] not in ('book', 'bush')
     if d > 2.6 and len(g) > 1 and (dua or sc['action'] not in ('walk', 'run')):
         c = min((k[0][1] for k in g[1:]), key=lambda q: abs(q - d * .48)); pot.append((max(.8, c - .04), 1.24 if bisa else 1.1, bisa))
         if d > 5.4:
@@ -363,15 +410,18 @@ def tandai_nama(scenes, cast):
         sc['_nama'] = []
         for k, x, C, s in ((sc['star'], sc['_x'], sc['_C'], sc['_sk']), (sc['other'], 800, sc['_T'], 0)):
             if k in cast and k not in sudah and C and sc['action'] not in ('walk', 'run', 'fall', 'sleep', 'jump'):
-                s = s or 530 / tinggi_tokoh(C) * sc['_bo']; sudah.add(k); sc['_nama'].append((x, LANTAI - s * tinggi_tokoh(C) - 34, cast[k]))
+                s = s or 530 / tinggi_tokoh(C) * sc['_bo']; sudah.add(k); sc['_nama'].append((x, LANTAI - s * tinggi_tokoh(C) - 34, cast[k], .45 if k == sc['other'] and sc['_baru'] else 0))
 
 
 def label_nama(ctx, sc, gaya, wr, t):
-    a = min(1, t / .25, (min(2.6, sc['_dur']) - t) / .25)
-    if a <= 0 or not sc.get('_nama'):
+    akhir = (min(2.8, sc['_dur']) - t) / .25
+    if akhir <= 0 or not sc.get('_nama'):
         return
     z, cx, cy = kamera(sc, t); sw, sh = VW / z, VH / z; ox, oy = min(max(cx - sw / 2, X0), X0 + VW - sw), min(max(cy - sh / 2, Y0), Y0 + VH - sh)
-    for x, y, n in sc['_nama']:
+    for x, y, n, mulai in sc['_nama']:  # muncul sesudah tokohnya sampai di tempatnya
+        a = min(1, (t - mulai) / .25, akhir)
+        if a <= 0:
+            continue
         ctx.save(); ctx.translate((x - ox) * SK * z, (y - oy) * SK * z); ctx.scale(SK, SK); papan_nama(ctx, gaya, n, wr, a); ctx.restore()
 
 
@@ -411,9 +461,11 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
     efek(p, sc['fx'], x, yk, r, t, False, si + 1); p.L.gambar()
     if sc['fx'] == 'speed' and arah < 0:
         ctx.restore()
+    if sc['prop'] in ('flowers', 'bush'):
+        benda_latar(p, sc['prop'], 545 if sc['_T'] else 830, t, si + 1); p.L.gambar()
     meja_ada = sc['prop'] in ('food', 'laptop', 'alarm') and sc['action'] not in ('type', 'sleep')
     for xx, rr in ([] if sc['action'] == 'sleep' else [(x, r if not C.get('gambar') else C['lebar'] * 1.5 * sc['_sk'])]) + ([(800, r * .95 if not sc['_cerita'] else sc['_T']['kepala'] * 530 / tinggi_tokoh(sc['_T']) * sc['_bo'])] if sc['_T'] else []):
-        ctx.save(); ctx.translate(xx, LANTAI); ctx.scale(1, .15); ctx.arc(0, 0, rr * .95, 0, 6.29); ctx.restore(); ctx.set_source_rgba(0, 0, 0, .14); ctx.fill()
+        ctx.save(); ctx.translate(xx, LANTAI); ctx.scale(1, .15); ctx.arc(0, 0, rr * .95, 0, 6.29); ctx.restore(); ctx.set_source_rgba(0, 0, 0, .14 if xx == x or not (sc['_cerita'] and sc['_baru']) else .14 * max(0, min(1, (t - .3) / .2))); ctx.fill()
     m = sc['_mulut'][min(len(sc['_mulut']) - 1, int(t * FPS))]
     masuk = .86 + .14 * pantul(t / .3) if t < .3 and not sc['_masuk'] else 1
     if sc['_T']:
@@ -440,6 +492,8 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
         if sc['prop'] == 'food' and sc['expression'] != 'cry':
             for i in (-1, 1):
                 q = LANTAI - tm - 120; p.L.tali(garis(a + i * 22, q, a + i * 22 + 4, q - 60, 14 * math.sin(t * 3 + i), 0), campur(p.w('#ffffff'), WHITE, .5), 7, False)
+    if sc['prop'] == 'book':
+        buku(p, 545 if sc['_T'] else 800, t, bool(sc.get('ajaib'))); p.L.gambar()
     efek(p, sc['fx'], x, yk, r, t, True, si + 1); p.L.gambar()
     ctx.restore()
     tulisan(ctx, sc, gaya, wr, t, nama, foto=False)
@@ -467,7 +521,7 @@ def siapkan(scenes, pemeran=()):
     for si, sc in enumerate(scenes):
         for k, boleh, bawaan in (('expression', EXPRESSIONS, 'happy'), ('prop', PROPS, 'none'), ('action', ACTIONS, 'idle'), ('other', OTHERS + tuple(pemeran), 'none'), ('star', ('host',) + tuple(pemeran), 'host'), ('fx', FXS, 'none'), ('other_expression', EXPRESSIONS, 'smug')):
             v = str(sc.get(k) or bawaan).lower().strip(); sc[k] = v if v in boleh else bawaan
-        sc['sign'] = re.sub(r'\s+', ' ', str(sc.get('sign') or '')).strip()[:40] if sc['prop'] == 'none' and sc['action'] not in ('sleep', 'fall') else ''
+        sc['sign'] = re.sub(r'\s+', ' ', str(sc.get('sign') or '')).strip()[:40] if sc['prop'] in ('none', 'book', 'flowers', 'bush') and sc['action'] not in ('sleep', 'fall') else ''
         if not sc.get('huruf_asli'):  # pelajaran memakai huruf besar kecil seperti ditulis, misalnya "der Hund"
             sc['sign'] = sc['sign'].upper()
         if sc['prop'] == 'bed':

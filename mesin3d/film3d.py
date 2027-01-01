@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(SINI), 'mesin2d'))
 import film
 from film import DATAR, FPS, H, SK, VH, VW, W, X0, Y0, lembut, rgb, tulisan
 
-KIRIM = ('setting', 'expression', 'action', 'prop', 'other', 'other_expression', 'fx', 'sign')
+KIRIM = ('setting', 'expression', 'action', 'prop', 'ajaib', 'other', 'other_expression', 'fx', 'sign')
 
 
 def pelukis(scenes, C, log=print):

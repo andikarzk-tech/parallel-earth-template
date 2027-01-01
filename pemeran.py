@@ -12,6 +12,39 @@ SUARA = {'id': {'m': ('Charon', 'Puck', 'Fenrir', 'Algieba'), 'f': ('Aoede', 'Su
          'en': {'m': ('am_michael', 'am_fenrir', 'bm_george', 'am_puck'), 'f': ('af_bella', 'bf_emma', 'af_heart')}}
 
 
+# Benda dan efek harus sama dengan yang diceritakan. Benda latar boleh tampil bersama papan tulisan.
+LATAR = ('book', 'flowers', 'bush')
+SEBUT = {'book': r'buku(?:nya|ku|mu)?|kitab|books?', 'bush': r'semak(?:-semak)?|belukar|bush(?:es)?', 'flowers': r'bunga(?:-bunga)?|kembang|flowers?|blossoms?',
+         'laptop': r'laptop|komputer|computer', 'phone': r'hp|ponsel|telepon|handphone|phones?'}
+NYATA = {'rain': r'hujan\w*|kehujanan|gerimis|badai|basah\w*|rain\w*|storm\w*|drizzl\w*', 'fire': r'api|apinya|(?:ter|mem|ke)?bakar\w*|kebakaran|obor|kobaran|berkobar|menyala-nyala|unggun|fires?|burn\w*|flames?|torch\w*|campfire'}
+AJAIB = r'ajaib|sihir|magis|bersinar|bercahaya|menyala|magic\w*|glow\w*|shin(?:es?|ing)'
+
+
+GERAK = ('walk', 'run', 'jump', 'fall', 'dance', 'sleep', 'shiver', 'celebrate')
+KAMI = r'aku|saya|kami|kita|mereka|kamu|\w+ku|i|we|us|they|you|my'
+
+
+def _ada(pola, teks):
+    return bool(re.search(r'(?<!\w)(?:' + pola + r')(?!\w)', str(teks or ''), re.I))
+
+
+def cocokkan(s, ajaib=False):
+    """Benda yang disebut wajib terlihat, sedangkan api, hujan, laptop, dan HP hanya ada kalau memang diceritakan."""
+    say, p = s.get('say'), str(s.get('prop') or 'none').lower().strip()
+    fx = str(s.get('fx') or 'none').lower().strip()
+    if fx in NYATA and not _ada(NYATA[fx], say):
+        s['fx'] = 'none'
+    if p in ('laptop', 'phone') and not _ada(SEBUT[p], say):
+        p = 'none'
+    if p in ('none', 'laptop', 'phone') and str(s.get('action')).lower() != 'sleep':
+        p = next((k for k in LATAR if _ada(SEBUT[k], say)), p)
+    if str(s.get('action')).lower() == 'type' and p != 'laptop':
+        s['action'] = 'talk'
+    s['prop'] = p
+    if p == 'book':
+        s['ajaib'] = ajaib or _ada(AJAIB, str(say) + ' ' + str(s.get('caption') or ''))
+
+
 def aktif(ch):
     """Mode Google Flow tidak memakai pemeran, karena gambarnya dibuat pembeli."""
     return ch.get('theme') in ('story', 'serial') and ch.get('render') != 'flow'
@@ -26,9 +59,16 @@ def perintah(ch, dongeng, lama=()):
             + (f'\n- Characters from the previous part keep their name and figure: {"; ".join(f"{a} = {b}" for a, b in lama)}.' if lama else '')
             + '\n- Add "star" to every scene: who stands in the main place and performs "action" with "expression": "host" or a cast name.'
             f'\n- "other" is the second character in the scene: none{", friend" if serial else ""} or a cast name. Never use boss, mom or cat.'
-            '\n- "speaker" is "star" or "other" when that character says the line out loud in the first person, or "narrator" when the host tells what happens while cast characters act it out.'
+            f'\n- "speaker" is WHO says the words in "say" out loud, by name: "narrator" (the host tells what happens), "host"{", "+chr(34)+"friend"+chr(34) if serial else ""} or a cast name. Never write "star" or "other" here. '
+            'Check every line: the one who is spoken TO or spoken ABOUT is never the speaker. "Wow, you can talk!" said to a monkey is spoken by the host'
+            + (' or the friend' if serial else '') + ', not by the monkey. The speaker must be visible in that scene as the "star" or the "other".'
+            + ('\n- When the narrator talks about the host and the friend, he is one of them: say "we" ("kami" in Indonesian), never "they".' if serial else '')
+            + '\n- Read every line once more as a native speaker: pronouns must fit the speaker (a princess says "my palace", not "her palace").'
             '\n- When "say" mentions a cast character, or that character does something, it MUST be the "star" or the "other" of that same scene. Never talk about somebody who is not visible.'
             '\n- "action" and "expression" belong to the star: if the grasshopper dances, the grasshopper is the star.'
+            '\n- The picture must match the words exactly. "fx": "rain" only when it really rains in "say", "fire" only when something really burns; never use them for a feeling. '
+            '"prop" has three more choices: book (the open book the line talks about), flowers (a flower bed growing out of the ground), bush (a bush that rustles). '
+            'Use a prop only when "say" names that object, and prefer lines about things that can be shown with these settings, actions, props and figures.'
             + ('\n- The host is the storyteller: the star of the first and the last scene only. In ALL other scenes the star is a cast character, and at least 3 scenes show two cast characters together talking to each other.' if dongeng and not serial else
                '\n- At least two thirds of the scenes show a cast character. In 3 to 5 scenes two cast characters, or one alone, act without the two friends; the others show a friend together with a cast character.' if dongeng else
                '\n- Use the cast whenever the story needs somebody else, and let them speak.'))
@@ -50,7 +90,7 @@ def rapikan(v):
     return out[:MAKS]
 
 
-def pasang(v, serial=False):
+def pasang(v, serial=False, ajaib=False):
     """Isi star, other, dan speaker tiap adegan menjadi kode yang pasti, lalu tampilkan tokoh yang disebut tapi belum terlihat.
 
     Hasil: bagian adegan (0 sampai 1) yang menampilkan pemeran."""
@@ -67,10 +107,22 @@ def pasang(v, serial=False):
         other = kode(s.get('other'), ('none', 'friend', 'boss', 'mom', 'cat') if not cast else ('none', 'friend') if serial else ('none',)) or 'none'
         if other == star:
             other = 'none'
-        sp = _kunci(s.get('speaker')); siapa = nama.get(sp)  # Gemini kadang menulis namanya langsung
+        sp = _kunci(s.get('speaker')); siapa = nama.get(sp) or ('friend' if sp == 'friend' and serial and cast else None)
+        disebut = [f for f, p in pola if p.search(str(s['say']))]
+        if siapa and siapa not in (star, other):  # pembicara yang belum terlihat masuk ke adegan
+            if other == 'none' or siapa != 'friend' and other not in disebut:
+                other = siapa; s['other_expression'] = s.get('expression')
+            elif siapa == 'friend':  # sahabat selalu di kanan, jadi lawan bicaranya pindah ke tempat utama
+                if star == 'host' or star not in disebut:
+                    star = other; s['expression'], s['other_expression'] = s.get('other_expression'), s.get('expression')
+                other = 'friend'
+            else:
+                star = siapa
+        elif sp == 'host' and serial and star != 'host' and cast and (other in ('none', 'friend') or other not in disebut):  # tokoh utama berbicara, jadi ia harus terlihat
+            star, other = 'host', star; s['expression'], s['other_expression'] = s.get('other_expression') if s.get('other_expression') in ('happy', 'sad', 'shock', 'panic', 'confused') else 'happy', s.get('expression')
         sp = 'other' if siapa and siapa == other else 'star' if siapa and siapa == star else 'other' if sp in ('other', 'friend') else 'star' if sp == 'star' else 'narrator'
         tidur = str(s.get('action')).lower() == 'sleep'
-        for f in [f for f, p in pola if p.search(str(s['say']))]:
+        for f in disebut:
             if f in (star, other):
                 continue
             if other == 'none' and not tidur:
@@ -85,8 +137,12 @@ def pasang(v, serial=False):
             sp = 'narrator'
         if sp == 'star' and star == 'host':
             sp = 'narrator'  # tokoh utama di layar: suaranya sama dengan pencerita
+        # "Seorang putri datang": yang diceritakan bergerak adalah putrinya, jadi ia yang mengisi tempat utama
+        if sp == 'narrator' and star == 'host' and other in ada and str(s.get('action')).lower() in GERAK and not _ada(KAMI, s['say']) and (
+                other in disebut or _ada(re.escape(DAFTAR[other]['nama'].split()[0]) + '|' + re.escape(DAFTAR[other]['en'].split()[-1]), s['say'])):
+            star, other = other, 'friend' if serial else 'none'; s['expression'], s['other_expression'] = s.get('other_expression'), s.get('expression')
         s['star'], s['other'], s['speaker'] = star, other, sp
-        tampil += star in ada or other in ada
+        cocokkan(s, ajaib); tampil += star in ada or other in ada
     return tampil / max(1, len(v['scenes']))
 
 

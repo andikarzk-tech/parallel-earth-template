@@ -58,7 +58,7 @@ def perintah(ch, r):
             + f'\nTHIS IS EPISODE {r["no"]} (season {r["musim"]}, part {r["ke"]} of {r["dari"]}). {tugas}\n{akhir}\n'
             + ('- Scene 1 introduces who they are and what they want while something is already happening.\n' if r['no'] == 1 else
                '- Scene 1 reminds the viewer of the previous ending in at most 12 words and continues straight into the action.\n')
-            + ('- "say" is exactly what the "speaker" says out loud, as live dialogue, or what the narrator tells. Let the best friend ("other": "friend") speak in 2 to 4 scenes. Never write a character name or a stage direction before the line.\n' if main else
+            + ('- "say" is exactly what the "speaker" says out loud, as live dialogue, or what the narrator tells. The best friend speaks in 2 to 4 scenes ("speaker": "friend" and "other": "friend"). Never write a character name or a stage direction before the line.\n' if main else
                '- Add to every scene: "speaker": "host" or "other". "say" is exactly what that character says out loud, as live dialogue in the first person. '
               'When "speaker" is "other", "other" must not be "none". Let the best friend speak in 2 to 4 scenes. Never write a character name or a stage direction before the line.\n'
               '- "other": "friend" is always the best friend. boss, mom and cat are guest characters, at most one guest per episode, and give a guest a role inside the story.\n'
@@ -77,7 +77,7 @@ def rapikan(v, r, bahasa):
         s['speaker'] = 'other' if str(s.get('speaker')).lower() in ('other', 'friend') and str(s.get('other') or 'none').lower() not in ('none', 'product') else 'host'
     z = v['scenes'][-1]
     if not r['akhir']:
-        z['prop'], z['sign'] = 'none', TAMAT.get(bahasa, TAMAT['en'])
+        z['prop'], z['sign'] = z['prop'] if z.get('prop') in pemeran.LATAR and 'cast' in v else 'none', TAMAT.get(bahasa, TAMAT['en'])
         if str(z.get('action')).lower() in ('sleep', 'fall', 'walk', 'run'):
             z['action'] = 'idle'
     return v
