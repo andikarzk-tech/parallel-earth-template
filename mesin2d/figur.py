@@ -191,16 +191,23 @@ def pose(aksi, t, G):
     return p
 
 
+def mata_tertutup(C):
+    """Kacamata hitam di posisi normal menutup mata, jadi matanya tidak digambar supaya tidak mencuat dari bingkainya."""
+    return any(q.get('paket') == 'kacamata_hitam' and abs(q['geser'][0]) < .12 and abs(q['geser'][1]) < .12 and q['skala'] >= .75 for q in C.get('bagian') or [])
+
+
 def wajah(L, C, h, tk, expr, buka, t, coret, hewan, mulut=None, sisi=False):
     es = max(2.2, h * .09)
     ex, ey = h * .36, h * .08
-    mata = C['mata']
+    mata, tutup = C['mata'], mata_tertutup(C)
     kedip = (t % 3.4) > 3.28 and expr not in ('shock', 'panic')
     besar = {'shock': 1.5, 'panic': 1.35, 'love': 1.1}.get(expr, 1)
     tali = lambda j, w=.7, c=INK: L.tali(j, c, es * w, False)
     for s in ((1,) if sisi else (-1, 1)):
         x = h * .5 if sisi else s * ex
-        if expr == 'love':
+        if tutup:
+            pass
+        elif expr == 'love':
             def hati(c, x=x, z=es * 2.6 * (1 + .12 * math.sin(t * 7))):
                 c.move_to(x, ey + z * .8); c.curve_to(x - z * 1.5, ey - z * .3, x - z * .6, ey - z * 1.2, x, ey - z * .35)
                 c.curve_to(x + z * .6, ey - z * 1.2, x + z * 1.5, ey - z * .3, x, ey + z * .8)

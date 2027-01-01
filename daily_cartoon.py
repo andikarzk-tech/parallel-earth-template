@@ -149,7 +149,7 @@ if CHARACTER.get('gambar'):
     _WHO = 'the original cartoon character of this channel (its kind and gender are unknown, so never mention them)'
 _HOST = f'The ONLY recurring character is the host: {_WHO}. Never describe how the host looks. Global English audience.'
 _LANG_ID = ('\nLANGUAGE (very important): the audience is Indonesian. Write "title", "description", "hashtags" (mix Indonesian tags with #shorts), '
-            '"say", "caption" and "sign" in natural, casual everyday Indonesian (kamu/aku, short spoken sentences), NOT in English. '
+            '"say", "caption" and "sign" in natural, casual everyday Indonesian (kamu/aku, short spoken sentences), NOT in English. Never mix an English word into "caption" or "sign": write "kerja keras", not "kerja hard". '
             'Write "say" so a text-to-speech voice reads it correctly: spell numbers and symbols as words ("62,5 persen", "dua puluh"), '
             'no abbreviations, no emoji. Keep "setting", "expression", "action", "other", "fx" and "prop" in English exactly as listed '
             '(they are codes, never shown or spoken).')

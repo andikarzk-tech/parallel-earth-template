@@ -123,12 +123,15 @@ export function buat(C) {
   const moncong = (x, y, n = 0) => C.tokoh === 'polos' ? (adaMoncong ? V(x, y, h * .82 + h * .46 * sqrt(max(0, 1 - (x / (h * .52)) ** 2 - ((y + h * .36) / (h * .36)) ** 2)) + n) : muka(x, y, n)) : V(x, y, h * .74 + h * .24 * sqrt(max(0, 1 - (x / (h * .34)) ** 2 - ((y + h * .4) / (h * .25)) ** 2)) + n);
   const mulutTitik = P => hewan ? tabung(P.map(([x, y]) => moncong(x * .85, y * .85 - h * .07, es * .05)), es * .3, INK, W, { kecil: 1, n: 20, s: 8 }) : garis(P, es * .34);
   const hatiBentuk = z => { const S = new THREE.Shape(); S.moveTo(0, -z * .8); S.bezierCurveTo(-z * 1.5, z * .3, -z * .6, z * 1.2, 0, z * .35); S.bezierCurveTo(z * .6, z * 1.2, z * 1.5, z * .3, 0, -z * .8); return new THREE.ExtrudeGeometry(S, { depth: es * .25, bevelThickness: es * .25, bevelSize: es * .2, bevelSegments: 3, curveSegments: 10 }); };
+  // kacamata hitam di posisi normal menutup mata, jadi matanya tidak digambar supaya tidak mencuat dari bingkainya
+  const tutup = (C.bagian || []).some(q => q.paket === 'kacamata_hitam' && [0, 1].every(i => Math.abs((q.geser || [])[i] || 0) < .12) && (q.skala == null ? 1 : q.skala) >= .75);
   function wajah(expr, t, mulut) {
     W.children.slice().forEach(m => { W.remove(m); m.geometry.dispose(); m.material.dispose(); });
     const ey = -h * .08, kaget = expr === 'shock' || expr === 'panic', kedip = (t % 3.4) > 3.28 && !kaget, besar = { shock: 1.5, panic: 1.35, love: 1.1 }[expr] || 1;
     [-1, 1].forEach(s => {
       const x = s * h * .36, g = expr === 'smug' ? es * .5 : 0;
-      if (expr === 'love') tempel(hatiBentuk(es * 2.5 * (1 + .12 * sin(t * 7))), '#db3854', x, ey, 0, { licin: 1 });
+      if (tutup) ;
+      else if (expr === 'love') tempel(hatiBentuk(es * 2.5 * (1 + .12 * sin(t * 7))), '#db3854', x, ey, 0, { licin: 1 });
       else if (expr === 'sleepy' || kedip) garis(busur(x - es * 1.6, ey, x + es * 1.6, ey, -es * 1.2), es * .36);
       else if (expr === 'cry' || (C.mata === 'senyum' && (expr === 'happy' || expr === 'smug'))) garis(busur(x - es * 1.6, ey, x + es * 1.6, ey, es * 1.7), es * .36);
       else {
