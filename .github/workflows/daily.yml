@@ -84,8 +84,16 @@ jobs:
         run: |
           git fetch -q origin main && git reset -q --hard origin/main
           TODAY=$(TZ=Asia/Jakarta date +%F)
+          # Jadwal GitHub bisa terlambat sampai lewat tengah malam. Run sebelum jam jadwal hari ini berarti jatah kemarin, jadi jatah hari ini tidak diambil.
+          CRON=$(sed -n "s/^ *- cron: '\([0-9]*\) \([0-9]*\) .*/\1 \2/p" .github/workflows/daily.yml | head -1)
+          if [ -n "$CRON" ]; then
+            JADWAL=$(( (10#${CRON#* } * 60 + 10#${CRON% *} + 420) % 1440 ))
+            KINI=$(( 10#$(TZ=Asia/Jakarta date +%H) * 60 + 10#$(TZ=Asia/Jakarta date +%M) ))
+            if [ "$KINI" -lt "$JADWAL" ]; then TODAY=$(TZ=Asia/Jakarta date -d yesterday +%F); fi
+          fi
+          export HARI_JATAH=$TODAY
           if { [ "${{ github.event_name }}" = "schedule" ] || [ "$SUMBER" = "schedule" ]; } && ls configs/${TODAY}_*.json >/dev/null 2>&1; then
-            if [ "$(TZ=Asia/Jakarta date +%u)" = "7" ] && ! grep -q "^#week ${TODAY}" compiled.txt 2>/dev/null; then
+            if [ "$(date -d "$TODAY" +%u)" = "7" ] && ! grep -q "^#week ${TODAY}" compiled.txt 2>/dev/null; then
               echo "Stok ${TODAY} ada, kompilasi mingguan belum: buat kompilasi."
               MODE=compile python run.py
               exit 0

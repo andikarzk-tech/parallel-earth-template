@@ -167,7 +167,8 @@ def paket():
     D = mesin(); token, cid = D.TG, D.chat_id(); lama = baca()
     if not (token and cid):
         raise RuntimeError('Mode Flow butuh TELEGRAM_BOT_TOKEN dan TELEGRAM_CHAT_ID')
-    if lama and lama['tanggal'] == str(sekarang().date()) and (lama['status'] == 'menunggu' or 'schedule' in (os.environ.get('GITHUB_EVENT_NAME'), os.environ.get('SUMBER'))):  # jadwal cadangan tidak mengirim dua kali
+    terjadwal = 'schedule' in (os.environ.get('GITHUB_EVENT_NAME'), os.environ.get('SUMBER')); hari = str(sekarang().date())
+    if lama and (lama['tanggal'] == hari and (lama['status'] == 'menunggu' or terjadwal) or terjadwal and lama['tanggal'] == os.environ.get('HARI_JATAH')):  # jadwal cadangan atau yang terlambat lewat tengah malam tidak mengirim dua kali
         print('Paket hari ini sudah dikirim.'); return
     w = sekarang(); n = jumlah_klip(D.CH); gaya = str((D.CH.get('flow') or {}).get('gaya') or 'mainan'); v = naskah(D, n) if not D.MOCK else contoh(n)
     v['scenes'] = v['scenes'] if len(v['scenes']) <= n else v['scenes'][:n - 1] + v['scenes'][-1:]  # kalau kelebihan, penutup cerita tetap ikut
