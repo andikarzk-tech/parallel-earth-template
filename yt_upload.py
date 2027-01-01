@@ -94,7 +94,10 @@ def upload(path, title, desc, tags, slot, lang='en', category='22', log=print, a
 def short(path, v, idx, brand, ch, lang, log=print):
     """Unggah satu video (Shorts) dari naskah v. Mengembalikan (id_video, waktu_tayang_wib)."""
     title = str(v.get('title') or brand).strip()
-    if '#shorts' not in title.lower() and len(title) < 90:
+    datar = ch.get('layar') == 'horizontal'  # Shorts hanya untuk video tegak
+    if datar:
+        v = dict(v, hashtags=re.sub(r'(?i)#shorts?\b', '', str(v.get('hashtags') or '')).strip()); title = re.sub(r'(?i)\s*#shorts?\b', '', title).strip() or brand
+    elif '#shorts' not in title.lower() and len(title) < 90:
         title += ' #shorts'
     anak = ch.get('theme') == 'belajar' and ch.get('level') == 'anak'  # aturan YouTube: video untuk anak wajib ditandai, dan anak tidak diajak berkomentar
     parts = [str(v.get('description') or '').strip(), '' if anak else str(ch.get('cta_comment') or '').strip(),

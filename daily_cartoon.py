@@ -332,6 +332,9 @@ def build_prompt(n, cats, avoid):
               + _LANG_ID)
     for k, v in (('{SC_MIN}', SC_MIN), ('{SC_MAX}', SC_MAX), ('{WORDS_MIN}', WORDS_MIN), ('{WORDS_MAX}', WORDS_MAX), ('{DUR}', DURATION)):
         pr = pr.replace(k, str(v))
+    if CH.get('layar') == 'horizontal':
+        pr = (pr.replace('YouTube Shorts / Instagram Reels', 'YouTube videos').replace('YouTube Shorts / Reels / TikTok', 'YouTube').replace('6-8 hashtags including #shorts', '6-8 hashtags, never #shorts')
+              .replace('mix Indonesian tags with #shorts', 'Indonesian tags, never #shorts'))
     return (pr.replace('{BRAND}', BRAND).replace('{NICHE}', NICHE).replace('{N}', str(n))
             .replace('{CATS}', '; '.join(f'{i + 1}) {c}' for i, c in enumerate(cats)))
             .replace('{AVOID}', '; '.join(avoid[-60:]) or 'none'))
@@ -481,6 +484,8 @@ def main():
         vids = ask_gemini(N, done_titles())
     tts_real = None if MOCK else pick_tts()
     for i, v in enumerate(vids, 1):
+        if CH.get('layar') == 'horizontal':
+            v.update({k: re.sub(r'(?i)\s*#shorts?\b', '', str(v.get(k) or '')).strip() for k in ('title', 'hashtags')})
         v.update(voice=VOICE, brand=BRAND, character=CHARACTER, mood=MOOD, product=PRODUCT if THEME == 'ad' else None)
         for s in v['scenes']:
             s['huruf_asli'] = THEME == 'belajar'

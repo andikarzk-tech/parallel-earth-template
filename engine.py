@@ -6,7 +6,7 @@ Env: PE_MODEL_DIR (kokoro-v1.0.onnx, voices-v1.0.bin), PE_FONT_DIR (InterDisplay
 import os, sys, json, math, random, re, subprocess, hashlib, time
 import numpy as np
 
-W, H, FPS = 1080, 1920, 30
+W, H, FPS = 1080, 1920, 30  # panggung tempat semua tulisan dan tokoh digambar
 try:
     _CH = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'channel.json'), encoding='utf-8'))
 except Exception:
@@ -14,6 +14,8 @@ except Exception:
 BRAND = (os.environ.get('CHANNEL_NAME') or _CH.get('brand') or 'Parallel Earth').strip()
 ID = str(_CH.get('language') or 'en').lower() == 'id'  # tulisan tetap di layar ikut bahasa videonya
 SR = 24000
+DATAR = str(os.environ.get('LAYAR') or _CH.get('layar') or '').lower() == 'horizontal'
+OW, OH = (1920, 1080) if DATAR else (W, H)  # ukuran video jadi
 MODEL_DIR = os.environ.get('PE_MODEL_DIR', '/content/pe_models')
 FONT_DIR = os.environ.get('PE_FONT_DIR', '/content/pe_fonts')
 OUT_DIR = os.environ.get('PE_OUT_DIR', '/content')
@@ -143,7 +145,22 @@ def has_bg():
     return S.get('bgimg') is not None
 
 
+def latar_datar(cv, t, D):
+    """Latar selebar layar 16:9. Tulisan dan tokohnya digambar terpisah di panggung tegak, lalu diletakkan di atasnya."""
+    skia = S['skia']
+    if has_bg():
+        z = 1 + 0.045 * (t / max(D, 0.1))
+        cv.save(); cv.translate(OW / 2, OH / 2); cv.scale(z, z); cv.translate(-OW / 2, -OH / 2); cv.drawImage(S['bgimg'], 0, 0); cv.restore()
+        a = [0.6, 0.0, 0.0, 0.7] if S.get('cur_kind') not in ('brand', 'cta') else [0.75, 0.5, 0.5, 0.8]
+        shade = skia.GradientShader.MakeLinear([skia.Point(0, 0), skia.Point(0, OH)], [acol(BG, v) for v in a], [0, 0.34, 0.66, 1])
+        cv.drawRect(skia.Rect(0, 0, OW, OH), skia.Paint(Shader=shade)); return
+    for x, y, r, ph, vx in S['stars']:
+        cv.drawCircle(y, x, r, paint(WHITE, 0.25 + 0.3 * abs(math.sin(t * vx + ph))))
+
+
 def bg(cv, t, dim=1.0, tint=None, tint_a=0.0):
+    if DATAR:
+        return  # sudah digambar latar_datar
     skia = S['skia']
     cv.clear(BG)
     if has_bg():
@@ -253,7 +270,7 @@ def brand_tag(cv, a=1.0):
 def fade_in(cv, t, dur=0.22):
     skia = S['skia']
     if t < dur:
-        cv.drawRect(skia.Rect(0, 0, W, H), paint(BG, 1 - t / dur))
+        cv.drawRect(skia.Rect(-3000, -3000, 6000, 6000) if DATAR else skia.Rect(0, 0, W, H), paint(BG, 1 - t / dur))
 
 
 def labels(cv, t, sc, y=1330, start=0.6):
@@ -1154,11 +1171,13 @@ def pov_hud(cv, t, sc):
     q = S.get('qtitle') or ''
     if q:
         size, words = 66, q.upper().split()
+        while DATAR and size > 48 and font(size, 'Black').measureText(' '.join(words)) > 1600:
+            size -= 2  # layar lebar: usahakan satu baris
         f = font(size, 'Black')
         lines, cur = [], ''
         for w in words:
             tst = (cur + ' ' + w).strip()
-            if f.measureText(tst) > 960 and cur:
+            if f.measureText(tst) > (1600 if DATAR else 960) and cur:
                 lines.append(cur); cur = w
             else:
                 cur = tst
@@ -1997,7 +2016,7 @@ def captions(cv, t, sc):
     f = font(size, 'Black')
     sp = f.measureText(' ')
     total = sum(f.measureText(w) for w in words) + sp * (len(words) - 1)
-    maxw = 980 if clean else (600 if S.get('duo') else 980)
+    maxw = 1500 if clean and DATAR else 980 if clean else (600 if S.get('duo') else 980)
     while total > maxw and size > 46:
         size -= 6; f = font(size, 'Black'); sp = f.measureText(' ')
         total = sum(f.measureText(w) for w in words) + sp * (len(words) - 1)
@@ -2064,7 +2083,7 @@ def camera(cv, t, D, kind):
     cv.translate(540 + dx, 960 + dy); cv.scale(z, z); cv.translate(-540, -960)
 
 
-def open_bg(path, D, w=W, h=H):
+def open_bg(path, D, w=OW, h=OH):
     if os.path.basename(path).startswith('art_'):
         dd = D + 0.5
         vf = (f"scale=w=-2:h='{h}*(1.06+0.16*t/{dd:.2f})':eval=frame,"
@@ -2087,7 +2106,7 @@ def open_bg(path, D, w=W, h=H):
     return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
 
-def next_bg(proc, last, w=W, h=H):
+def next_bg(proc, last, w=OW, h=OH):
     skia = S['skia']
     buf = proc.stdout.read(w * h * 4) if proc else b''
     if len(buf) < w * h * 4:
@@ -2106,7 +2125,7 @@ def glitch(arr, t, seed):
     out[:, :, 0] = np.roll(arr[:, :, 0], sh, axis=1)
     out[:, :, 2] = np.roll(arr[:, :, 2], -sh, axis=1)
     for _ in range(7):
-        y0 = int(rng.integers(0, H - 90)); hh = int(rng.integers(14, 90))
+        y0 = int(rng.integers(0, arr.shape[0] - 90)); hh = int(rng.integers(14, 90))
         out[y0:y0 + hh] = np.roll(out[y0:y0 + hh], int(rng.integers(-90, 90) * k), axis=1)
     return out
 
@@ -2119,7 +2138,7 @@ def portal_wipe(cv, t):
     k = ease(t / 0.75)
     R = 30 + 1250 * k
     mask = skia.Path(); mask.setFillType(skia.PathFillType.kEvenOdd)
-    mask.addRect(skia.Rect(-10, -10, W + 10, H + 10)); mask.addCircle(540, 960, R)
+    mask.addRect(skia.Rect(-500, -10, W + 500, H + 10)); mask.addCircle(540, 960, R)
     cv.drawPath(mask, paint(0xFF05030F, 1.0))
     for j in range(5):
         rr = R + 10 + j * 18
@@ -2129,6 +2148,39 @@ def portal_wipe(cv, t):
 
 
 # ------------------------------------------------------------ render
+def panggung(cv, kind, apa=''):
+    """Letakkan panggung tegak ke layar 16:9: penutup diperkecil seluruhnya, adegan biasa hanya judul atas dan teks bawahnya."""
+    if kind in ('brand', 'cta'):
+        cv.translate(OW / 2 - W / 2 * 0.765, -232); cv.scale(0.765, 0.765)
+    else:
+        cv.translate((OW - W) / 2, -190 if apa == 'teks' else -165)
+
+
+def lukis_adegan(cv, t, D, sc, fn, kind, portal=False, trans=''):
+    """Satu gambar jadi. trans: nama peralihan dari adegan sebelumnya, '' kalau tidak ada."""
+    cv.clear(BG)
+    if not DATAR:
+        cv.save(); camera(cv, t, D, kind); fn(cv, t, D, sc); cv.restore()
+        fx_layer(cv, t, sc)
+        mascot_layer(cv, t, sc)
+        fx_layer(cv, t, sc, front=True)
+        captions(cv, t, sc)
+        hud(cv, t, D, sc)
+        if portal:
+            portal_wipe(cv, t)
+        if trans:
+            transition(cv, trans, t)
+        return
+    latar_datar(cv, t, D)
+    cv.save(); panggung(cv, kind)
+    fn(cv, t, D, sc); mascot_layer(cv, t, sc); hud(cv, t, D, sc); cv.restore()
+    cv.save(); panggung(cv, kind, 'teks'); captions(cv, t, sc); cv.restore()
+    if portal:
+        cv.save(); cv.translate((OW - W) / 2, (OH - H) / 2); portal_wipe(cv, t); cv.restore()
+    if trans:
+        cv.save(); cv.scale(OW / W, OH / H); transition(cv, trans, t); cv.restore()
+
+
 def setup_state(cfg):
     import skia
     S['skia'] = skia
@@ -2163,10 +2215,10 @@ def render_scene(args):
     sc = cfg['scenes'][i]
     sc['_fx'] = scene_fx(sc)
     fn = SCENES.get(str(sc.get('type', 'fact')).lower(), sc_fact)
-    surf = skia.Surface(W, H)
+    surf = skia.Surface(OW, OH)
     n = int(round(D * FPS))
     tmp = path[:-4] + '.part.mp4'
-    cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
+    cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{OW}x{OH}', '-r', str(FPS), '-i', '-',
            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', str(FPS), tmp]
     pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     kind = str(sc.get('type', 'fact')).lower()
@@ -2190,17 +2242,7 @@ def render_scene(args):
         if bgr:
             S['bgR'] = next_bg(bgr, S['bgR'], 540, H)
         with surf as cv:
-            cv.clear(BG)
-            cv.save(); camera(cv, t, D, kind); fn(cv, t, D, sc); cv.restore()
-            fx_layer(cv, t, sc)
-            mascot_layer(cv, t, sc)
-            fx_layer(cv, t, sc, front=True)
-            captions(cv, t, sc)
-            hud(cv, t, D, sc)
-            if portal:
-                portal_wipe(cv, t)
-            if idx > 0 and not portal and trans != 'glitch':
-                transition(cv, trans, t)
+            lukis_adegan(cv, t, D, sc, fn, kind, portal, trans if idx > 0 and not portal and trans != 'glitch' else '')
         arr = surf.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)
         if idx > 0 and not portal and trans == 'glitch' and t < 0.24:
             arr = glitch(arr, t, idx * 1000 + f)
@@ -2222,7 +2264,7 @@ def still(cfg, i, D, t, path):
     sc['_fx'] = scene_fx(sc)
     fn = SCENES.get(str(sc.get('type', 'fact')).lower(), sc_fact)
     S['cur_kind'] = str(sc.get('type', 'fact')).lower()
-    surf = skia.Surface(W, H)
+    surf = skia.Surface(OW, OH)
     S['bgimg'] = S['bgL'] = S['bgR'] = None
     S['bg_art'] = os.path.basename(str(sc.get('_bg', ''))).startswith('art_')
     if sc.get('_bg') and os.path.exists(sc['_bg']):
@@ -2231,13 +2273,7 @@ def still(cfg, i, D, t, path):
         if sc.get(key_) and os.path.exists(sc[key_]):
             p = open_bg(sc[key_], D, 540, H); S[sk] = next_bg(p, None, 540, H); p.kill()
     with surf as cv:
-        cv.clear(BG)
-        cv.save(); camera(cv, t, D, str(sc.get('type', ''))); fn(cv, t, D, sc); cv.restore()
-        fx_layer(cv, t, sc)
-        mascot_layer(cv, t, sc)
-        fx_layer(cv, t, sc, front=True)
-        captions(cv, t, sc)
-        hud(cv, t, D, sc)
+        lukis_adegan(cv, t, D, sc, fn, S['cur_kind'])
     surf.makeImageSnapshot().save(path, skia.kPNG)
 
 
@@ -2335,7 +2371,7 @@ def pixabay_pick(key, q, used, vtype='film'):
 def pixabay_image(key, q, used):
     """Photo fallback when no video matches: returns (id, url)."""
     import requests
-    for params in ({'orientation': 'vertical'}, {}):
+    for params in ({'orientation': 'horizontal' if DATAR else 'vertical'}, {}):
         for qq in (q, ' '.join(q.split()[:2])):
             r = requests.get('https://pixabay.com/api/', timeout=30,
                              params={'key': key, 'q': qq[:100], 'image_type': 'photo', 'per_page': 20, 'safesearch': 'true', **params})
@@ -2368,7 +2404,7 @@ ART_STYLE_CARTOON = ('vibrant 3D cartoon illustration, playful animated movie st
              'no text, no letters, no words, no logos, no watermark, no close-up human faces')
 ART_STYLE_POV = ('photorealistic cinematic 3D simulation render, realistic physics and lighting, eye-level point of view of a person '
                  'standing in an ordinary everyday place (backyard, city street, rooftop, beach, kitchen), the disaster clearly happening right now, '
-                 'vertical 9:16 framing, sharp detail, no text, no letters, no words, no logos, no watermark, no close-up human faces')
+                 + ('horizontal 16:9 framing' if DATAR else 'vertical 9:16 framing') + ', sharp detail, no text, no letters, no words, no logos, no watermark, no close-up human faces')
 ART_STYLE = ART_STYLE_POV if os.environ.get('PE_LOOK', 'pov') == 'pov' else ART_STYLE_CARTOON
 _ART_LAST = [0.0]
 _CF_EMPTY = [False]
@@ -2395,7 +2431,7 @@ def ai_art(prompt, path, seed, log=print):
             log(f'    cloudflare failed: {str(e)[:120]}')
     pk = os.environ.get('POLLINATIONS_TOKEN', '').strip()
     url = ('https://image.pollinations.ai/prompt/' + urllib.parse.quote(full[:1200]) +
-           f'?width=768&height=1344&seed={seed}&nologo=true&model=flux&private=true')
+           f'?width={1344 if DATAR else 768}&height={768 if DATAR else 1344}&seed={seed}&nologo=true&model=flux&private=true')
     hdr = {'Authorization': f'Bearer {pk}'} if pk else {}
     gap = 6 if pk else 16
     for attempt in range(4):
@@ -2467,7 +2503,7 @@ def sim3d_backgrounds(cfg, scenes, frames, starts, work, log=print):
         spec = {'place': place, 'event': event, 'target': target, 'cam': cam, 'focus': fc, 'seed': seed,
                 'p0': round(0.1 + 0.9 * (a - t_start) / max(1e-3, t_end - t_start), 4),
                 'p1': round(0.1 + 0.9 * (b - t_start) / max(1e-3, t_end - t_start), 4), 'dur': round(frames[j] + 0.5, 2),
-                'scale': float(os.environ.get('PE_SIM_SCALE', '0.75'))}   # render at 75% and upscale: ~1.7x faster, same look
+                'datar': DATAR, 'scale': float(os.environ.get('PE_SIM_SCALE', '0.75'))}   # render at 75% and upscale: ~1.7x faster, same look
         mp4 = os.path.join(work, f'sim_{j + 1:02d}.mp4')
         t0 = time.time()
         r = subprocess.run(['bash', os.path.join(SIM_DIR, 'clip.sh'), json.dumps(spec), mp4, str(FPS)],

@@ -55,6 +55,12 @@ KAMERA = ('medium shot, slow push in', 'wide shot, gentle camera drift', 'low an
 TULISAN = re.compile(r'\b(signs?|signboard|says|reads|reading|written|texts?|words?|letters?|captions?|subtitles?|logos?|labels?|labell?ed|title)\b', re.I)
 
 
+try:
+    RASIO = '16:9' if json.load(open(os.path.join(ROOT, 'channel.json'), encoding='utf-8')).get('layar') == 'horizontal' else '9:16'
+except (OSError, ValueError, AttributeError):
+    RASIO = '9:16'
+
+
 def sekarang():
     return datetime.datetime.now(WIB)
 
@@ -78,7 +84,7 @@ def bersih(t, n):
 def prompt_adegan(sc, i, gaya, ulang=0):
     """Prompt bahasa Inggris untuk satu klip. Dirakit dari kode adegan, ditambah kalimat bidikan dari Gemini kalau ada."""
     malam = 'night' in str(sc.get('setting')); tempat = bersih(str(sc.get('setting') or 'living room').replace('at night', ''), 40)
-    p = [f'Vertical 9:16, one continuous 8-second shot. Style: {GAYA.get(gaya, GAYA["mainan"])}.',
+    p = [f'{"Horizontal 16:9" if RASIO == "16:9" else "Vertical 9:16"}, one continuous 8-second shot. Style: {GAYA.get(gaya, GAYA["mainan"])}.',
          'The main character is exactly the one in the attached reference image: same face, colours, proportions and clothes, redrawn in this style.' if i == 0 else
          'The attached references show the main character: the sheet and a finished shot from the same film. Match the finished shot exactly: same face, hair, clothes, colours, proportions and rendering style. Only the action, place and camera change.']
     produk = sc.get('other') == 'product'  # foto asli produk ditempel mesin di kanan, supaya bentuk dan labelnya tidak diubah AI
@@ -186,7 +192,7 @@ def paket():
     n = len(v['scenes'])
     with open(f, 'rb') as b:
         r = tg(token, 'sendDocument', {'document': ('acuan.png', b, 'image/png')}, chat_id=cid, parse_mode='HTML', caption=(
-            f'🎬 <b>{html.escape(v["title"])}</b>\n\n1. Simpan gambar ini ke HP.\n2. Buka flow.google.com, pilih Video, lalu Ingredients. Unggah gambar ini.\n3. Atur: Veo 3.1 Lite, 9:16, 8 detik, 1 hasil.\n'
+            f'🎬 <b>{html.escape(v["title"])}</b>\n\n1. Simpan gambar ini ke HP.\n2. Buka flow.google.com, pilih Video, lalu Ingredients. Unggah gambar ini.\n3. Atur: Veo 3.1 Lite, {RASIO}, 8 detik, 1 hasil.\n'
             f'4. Buat klip adegan 1 dulu sampai tokohnya pas.\n5. Untuk adegan lain, sertakan juga hasil klip adegan 1 sebagai acuan, supaya tokohnya tetap sama.\n6. Balas tiap pesan dengan klipnya.\n\n{n} klip = {n * 10} kredit. Akun gratis dapat 50 kredit sehari. Jam 21.00 sampai 24.00 WIB akun gratis sering tidak bisa membuat video.'))
     if 'galat' in r:
         raise RuntimeError('Telegram menolak gambar acuan: ' + r['galat'])

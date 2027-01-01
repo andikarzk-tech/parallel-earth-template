@@ -1,4 +1,4 @@
-"""Mesin video 2D "Figur": naskah -> suara, gerak mulut, kamera, latar, barang, efek, musik -> MP4 1080x1920.
+"""Mesin video 2D "Figur": naskah -> suara, gerak mulut, kamera, latar, barang, efek, musik -> MP4 1080x1920 atau 1920x1080.
 Dipakai oleh daily_cartoon.py. Karakternya diatur lewat blok "character" di channel.json."""
 import hashlib
 import json
@@ -21,7 +21,7 @@ import boneka
 import produk
 from bagian import putar, uraikan
 from figur import ACTIONS, EXPRESSIONS, INK, WHITE, garis, karakter, poli, rapikan, rgb
-from latar import (H, LANTAI, W, Pena, barang, campur, judul_adegan, latar, merek, pilih_tempat, subtitel)
+from latar import (DATAR, H, LANTAI, PH, PW, SK, VH, VW, W, X0, Y0, Pena, barang, campur, judul_adegan, latar, merek, pilih_tempat, subtitel)
 
 FPS, SR = 30, 24000
 PROPS = ('none', 'alarm', 'phone', 'wallet', 'coffee', 'laptop', 'food', 'money', 'clock', 'bed')
@@ -272,10 +272,10 @@ def efek(p, jenis, x, y, r, t, depan, seed=1):
     elif jenis == 'speed' and not depan:
         for i in range(11):
             yy, q = R.uniform(620, 1360), (t * R.uniform(1.6, 2.6) + R.random()) % 1
-            L.tali(garis(1200 - q * 1700, yy, 1200 - q * 1700 + R.uniform(120, 300), yy), WHITE, R.uniform(7, 13), False)
+            xx = X0 + VW + 120 - q * (VW + 620); L.tali(garis(xx, yy, xx + R.uniform(120, 300), yy), WHITE, R.uniform(7, 13), False)
     elif jenis == 'rain':
-        for i in range(34 if not depan else 14):
-            q = (t * R.uniform(.9, 1.3) + R.random()) % 1; xx, yy = R.uniform(-20, W + 60) - 60 * q, 430 + q * (LANTAI - 380)
+        for i in range(int((34 if not depan else 14) * VW / PW)):
+            q = (t * R.uniform(.9, 1.3) + R.random()) % 1; xx, yy = R.uniform(X0 - 20, X0 + VW + 60) - 60 * q, 430 + q * (LANTAI - 380)
             L.tali(garis(xx, yy, xx - 9, yy + 44), w('#85b7eb'), 6, False)
     elif jenis == 'fire' and not depan:
         for i in range(9):
@@ -310,7 +310,7 @@ def meja(p, x, w, h, c='#ba7517'):
 def kamera(sc, t):
     """Potongan gambar: lebar -> dekat, dengan dorongan pelan. Hasil: (zoom, x tengah, y tengah)."""
     s = sc['_potong']; i = max(k for k in range(len(s)) if s[k][0] <= t); a, z, dekat = s[i]; b = s[i + 1][0] if i + 1 < len(s) else sc['_dur']
-    q = (t - a) / max(.1, b - a); return z * (1 + .045 * q), (sc['_x'] if dekat else W / 2), (sc['_yk'] + 130 if dekat else 1080)
+    q = (t - a) / max(.1, b - a); return z * (1 + .045 * q), (sc['_x'] if dekat else PW / 2), (sc['_yk'] + 130 if dekat else 1080)
 
 
 def rancang(sc, si, C):
@@ -360,18 +360,21 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
         else:
             aksi = 'talk'
     elif jalan:
-        x = W / 2 + arah * ((-70 + 140 * t / d) if sc['_laju'] else (-260 + 440 * t / d))
-    zz = 1 + (z - 1) * .72; sw, sh = W / zz, H / zz  # latar bergerak lebih pelan daripada tokoh
-    ox, oy = min(max(cx - sw / 2, 0), W - sw), min(max(cy - sh / 2, 0), H - sh)
-    ctx.save(); ctx.translate(gx, gy); ctx.scale(zz, zz); ctx.translate(-ox, -oy); ctx.set_source_surface(sc['_latar'], -geser, 0); ctx.get_source().set_extend(cairo.EXTEND_REFLECT if geser else cairo.EXTEND_PAD); ctx.paint(); ctx.restore()
-    sw, sh = W / z, H / z; ox, oy = min(max(cx - sw / 2, 0), W - sw), min(max(cy - sh / 2, 0), H - sh)
-    ctx.translate(gx, gy); ctx.scale(z, z); ctx.translate(-ox, -oy)
+        x = PW / 2 + arah * ((-70 + 140 * t / d) if sc['_laju'] else (-260 + 440 * t / d))
+    def jendela(z):
+        sw, sh = VW / z, VH / z; return min(max(cx - sw / 2, X0), X0 + VW - sw), min(max(cy - sh / 2, Y0), Y0 + VH - sh)
+    zz = 1 + (z - 1) * .72; ox, oy = jendela(zz)  # latar bergerak lebih pelan daripada tokoh
+    ctx.save(); ctx.translate(gx, gy); ctx.scale(SK * zz, SK * zz); ctx.translate(-ox, -oy); ctx.set_source_surface(sc['_latar'], -geser, 0); ctx.get_source().set_extend(cairo.EXTEND_REFLECT if geser or DATAR else cairo.EXTEND_PAD); ctx.paint(); ctx.restore()
+    ox, oy = jendela(z)
+    ctx.translate(gx, gy); ctx.scale(SK * z, SK * z); ctx.translate(-ox, -oy)
     r, yk = C['kepala'] * sc['_sk'], sc['_yk']
     p = Pena(ctx, gaya, sc['_malam'])
+    if sc['_surya']:
+        p.L.bulat(1420, 640, 74, 74, p.w('#fac775') if not sc['_malam'] else (.98, .93, .72), gaya == 'coret'); p.L.gambar()
     if sc['prop'] == 'clock':
         barang(p.L, 'clock', 850, 800, 5.4, t, gaya == 'coret')
     if sc['fx'] == 'speed' and arah < 0:
-        ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1)
+        ctx.save(); ctx.translate(PW, 0); ctx.scale(-1, 1)
     efek(p, sc['fx'], x, yk, r, t, False, si + 1); p.L.gambar()
     if sc['fx'] == 'speed' and arah < 0:
         ctx.restore()
@@ -385,7 +388,7 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
         a = {'confused': 'shrug', 'angry': 'point', 'happy': 'idle', 'shock': 'idle', 'panic': 'shiver'}.get(ex, 'idle') if sc['other'] != 'cat' else 'idle'
         muncul = pantul((t - .15) / .35) if sc['_baru'] else 1
         if muncul > .02:
-            karakter(ctx, 800 + (1 - min(1, muncul)) * 420, LANTAI, 530 / tinggi_tokoh(T) * kecil, T, ex, 0, gt + 1.3, a, balik=True)
+            karakter(ctx, 800 + (1 - min(1, muncul)) * (920 if DATAR else 420), LANTAI, 530 / tinggi_tokoh(T) * kecil, T, ex, 0, gt + 1.3, a, balik=True)
     produk.gambar(ctx, sc, gaya, wr, t)  # di sini supaya ikut gerak kamera dan berada di belakang tangan tokoh
     papan, tidur = sc.get('sign') or '', sc['action'] == 'sleep'; alas = LANTAI - (150 if tidur else 0)
     if tidur:
@@ -413,10 +416,10 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
 def tulisan(ctx, sc, gaya, wr, t, nama, foto=True):
     """Foto produk, nama channel, judul adegan, dan subtitel. Dipakai versi 2D, 3D, dan klip Google Flow."""
     if foto:
-        produk.gambar(ctx, sc, gaya, wr, t, kecil='_judul' in sc)
-    lebar = merek(ctx, gaya, nama, logo=bool(sc.get('_logo')))
+        ctx.save(); ctx.scale(SK, SK); ctx.translate(-X0, -Y0); produk.gambar(ctx, sc, gaya, wr, t, kecil='_judul' in sc); ctx.restore()
+    lx, ly = merek(ctx, gaya, nama, logo=bool(sc.get('_logo')))
     if sc.get('_logo'):
-        produk.lencana(ctx, sc['_logo'], W / 2 - lebar / 2 + 38, 147, 60)
+        produk.lencana(ctx, sc['_logo'], lx, ly, 60)
     if t < sc.get('_judul', 1e9):  # di klip Google Flow judul hanya tampil sebentar, supaya tidak menutupi wajah
         judul_adegan(ctx, gaya, sc.get('caption'), wr, muncul=pantul((t - .08) / .3) if t < sc.get('_judul', 1e9) - .2 else (sc['_judul'] - t) / .2)
     for g in sc['_grup']:
@@ -442,8 +445,8 @@ def siapkan(scenes):
 def buat_latar(sc, gaya, simpan):
     tempat, malam = pilih_tempat(sc.get('setting')); sc['_malam'], sc['_luar'] = malam, tempat in ('jalan', 'taman', 'toko'); tidur = sc['action'] == 'sleep'; geser = sc['_luar'] and sc['action'] in ('walk', 'run'); k = (tempat, malam, tidur, geser)
     if k not in simpan:
-        s = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H); latar(cairo.Context(s), gaya, tempat, malam, int(hashlib.md5(str(k[:2]).encode()).hexdigest()[:4], 16), kasur=not tidur, matahari=not geser); simpan[k] = s
-    sc['_latar'] = simpan[k]
+        s = cairo.ImageSurface(cairo.FORMAT_RGB24, PW, PH); latar(cairo.Context(s), gaya, tempat, malam, int(hashlib.md5(str(k[:2]).encode()).hexdigest()[:4], 16), kasur=not tidur, matahari=not geser and not DATAR); simpan[k] = s
+    sc['_latar'] = simpan[k]; sc['_surya'] = DATAR and tempat == 'taman' and not geser  # latar mendatar dicerminkan ke samping, jadi mataharinya digambar terpisah
 
 
 def bacakan(scenes, tts, suara, cepat, log=print):

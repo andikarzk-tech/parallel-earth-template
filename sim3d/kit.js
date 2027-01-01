@@ -20,7 +20,7 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, k) => a + (b - a) * k;
 
 export function makeKit(spec, msaa = 4) {
-  const SC = Math.min(1, Math.max(0.4, +(spec.scale || 1))); W = Math.round(1080 * SC / 2) * 2; H = Math.round(1920 * SC / 2) * 2;
+  const SC = Math.min(1, Math.max(0.4, +(spec.scale || 1))); W = Math.round((spec.datar ? 1920 : 1080) * SC / 2) * 2; H = Math.round((spec.datar ? 1080 : 1920) * SC / 2) * 2;
   // ---------------------------------------------------------------- renderer + scene
   const renderer = new THREE.WebGLRenderer({antialias: false, preserveDrawingBuffer: true});
   renderer.setPixelRatio(1); renderer.setSize(W, H);

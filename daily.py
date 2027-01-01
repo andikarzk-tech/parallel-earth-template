@@ -373,7 +373,7 @@ def ask_gemini(models, avoid, genes, brief, topic=None, next_cat='space', banned
             f'\nUse accent "{genes["accent"]}", style "{genes["style"]}".'
             f'\n{FXLEVEL.get(genes.get("fxlevel"), FXLEVEL["light"])}'
             f'\n\n{brief}'
-            + (YT_TITLE_RULE + '"description" (2 short sentences), "hashtags" (5-8 hashtags in one string).') + LANG_RULE)
+            + ((YT_TITLE_RULE.replace(' before " #shorts"', '').replace(', ends with #shorts', '') if _CH.get('layar') == 'horizontal' else YT_TITLE_RULE) + '"description" (2 short sentences), "hashtags" (5-8 hashtags in one string).') + LANG_RULE)
     if NICHE_MODE:
         user = user.replace('of the what-if', 'of the topic').replace('"I live in that world"', '"hello"')
 
@@ -556,10 +556,21 @@ def yt_upload(path, title, desc, tags, slot):
     raise RuntimeError(str(last)[:400])
 
 
+DATAR = _CH.get('layar') == 'horizontal'
+
+
+def tanpa_shorts(t):
+    return re.sub(r'(?i)\s*#shorts?\b', '', str(t or '')).strip()
+
+
 def yt_short(path, cfg, idx):
+    if DATAR:
+        cfg['hashtags'] = tanpa_shorts(cfg.get('hashtags'))
     title = str(cfg.get('yt_title') or cfg.get('title') or 'What If?').strip()
     if '#shorts' not in title.lower() and len(title) < 90:
         title += ' #shorts'
+    if DATAR:
+        title = tanpa_shorts(title)
     desc = (f"{cfg.get('description', '')}\n\n{CTA_COMMENT}\n"
             f"{SUB_LINE}\n\n{FOOTAGE}{rapi_tagar(cfg.get('hashtags'))}")
     slot = YT_SLOTS[(idx - 1) % len(YT_SLOTS)]
@@ -590,7 +601,7 @@ def tg_send(cid, path, cfg, idx, yt=None):
         path = small
     with open(path, 'rb') as f:
         r = requests.post(f'https://api.telegram.org/bot{TG}/sendVideo', timeout=300,
-                          data={'chat_id': cid, 'caption': cap[:1024], 'parse_mode': 'HTML', 'supports_streaming': 'true', 'width': 1080, 'height': 1920},
+                          data={'chat_id': cid, 'caption': cap[:1024], 'parse_mode': 'HTML', 'supports_streaming': 'true', 'width': 1920 if DATAR else 1080, 'height': 1080 if DATAR else 1920},
                           files={'video': (os.path.basename(path), f, 'video/mp4')})
     log('telegram', r.status_code, r.text[:200])
     nama = {'TERRA': 'Suara 1', 'PARA': 'Suara 2'} if _CH.get('niche_mode') == 'custom' else {}  # tokoh Parallel Earth tidak dikenal di channel lain
@@ -846,6 +857,10 @@ SIM_KEYWORDS = [('moon', ['moon']), ('meteor', ['asteroid', 'meteor', 'comet', '
 def apply_look(cfg):
     """Winner layout: full-screen realistic scene, question on top, timer, no HUD/mascots until the end, no CTA card."""
     cfg['look'] = 'pov'
+    if DATAR:
+        for k in ('title', 'yt_title', 'hashtags'):
+            if cfg.get(k):
+                cfg[k] = tanpa_shorts(cfg[k])
     if NICHE_MODE:   # niche bebas: tanpa simulasi 3D dan tanpa timer fisika
         cfg['timer'] = 0
         cfg['scenes'] = [x for x in cfg['scenes'] if str(x.get('type', '')).lower() != 'cta']

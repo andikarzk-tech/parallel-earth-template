@@ -1,12 +1,32 @@
 """Latar, barang, dan tulisan. Digambar mesin sendiri dan ikut gaya karakter, jadi tidak butuh kunci gambar AI."""
+import json
 import math
+import os
 import random
 
 import cairocffi as cairo
 
 from figur import INK, WHITE, Lapis, garis, poli, rgb, rrect
 
-W, H, LANTAI = 1080, 1920, 1400
+
+
+def _datar():
+    """Layar horizontal 16:9 kalau channel.json berisi "layar": "horizontal"."""
+    try:
+        pilihan = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'channel.json'), encoding='utf-8')).get('layar')
+    except (OSError, ValueError, AttributeError):
+        pilihan = None
+    return str(os.environ.get('LAYAR') or pilihan or '').lower() == 'horizontal'
+
+
+# Semua adegan digambar di panggung PW x PH dengan lantai di LANTAI. Layar W x H adalah jendela ke panggung itu:
+# mulai dari titik (X0, Y0), selebar VW x VH, dibesarkan SK. Layar vertikal = seluruh panggung.
+DATAR = _datar()
+PW, PH, LANTAI = 1080, 1920, 1400
+W, H = (1920, 1080) if DATAR else (1080, 1920)
+SK = .864 if DATAR else 1
+VW, VH = W / SK, H / SK
+X0, Y0 = (PW / 2 - VW / 2, 440) if DATAR else (0, 0)
 KREM = (.965, .945, .894)
 HURUF = {'mini': 'Lilita One', 'datar': 'Poppins ExtraBold', 'kertas': 'Paytone One', 'coret': 'Patrick Hand'}
 TEMPAT = {
@@ -56,11 +76,11 @@ class Pena:
     def dasar(self, atas, bawah, y=1240, plin=None):
         c = self.ctx
         c.set_source_rgb(*self.w(atas)); c.paint()
-        c.rectangle(-20, y, W + 40, H - y + 20); c.set_source_rgb(*self.w(bawah)); c.fill()
+        c.rectangle(-20, y, PW + 40, PH - y + 20); c.set_source_rgb(*self.w(bawah)); c.fill()
         if plin:
-            c.rectangle(-20, y - 26, W + 40, 26); c.set_source_rgb(*self.w(plin)); c.fill()
+            c.rectangle(-20, y - 26, PW + 40, 26); c.set_source_rgb(*self.w(plin)); c.fill()
         if self.g == 'coret':
-            c.set_source_rgb(*(INK if not self.malam else (.05, .05, .12))); c.set_line_width(4); c.move_to(-20, y); c.curve_to(300, y - 6, 700, y + 7, W + 20, y - 2); c.stroke()
+            c.set_source_rgb(*(INK if not self.malam else (.05, .05, .12))); c.set_line_width(4); c.move_to(-20, y); c.curve_to(300, y - 6, 700, y + 7, PW + 20, y - 2); c.stroke()
 
 
 def jendela(p, x, y, w=250, h=310):
@@ -190,7 +210,7 @@ def latar(ctx, gaya, tempat='tamu', malam=False, seed=1, kasur=True, matahari=Tr
     if gaya == 'kertas':  # serat kertas tipis
         r = random.Random(seed); ctx.set_line_width(1.2)
         for _ in range(420):
-            x, y, a = r.random() * W, r.random() * H, r.random() * 6.3
+            x, y, a = r.random() * PW, r.random() * PH, r.random() * 6.3
             ctx.set_source_rgba(1, 1, 1, .16) if r.random() < .5 else ctx.set_source_rgba(0, 0, 0, .045)
             ctx.move_to(x, y); ctx.line_to(x + 16 * math.cos(a), y + 16 * math.sin(a)); ctx.stroke()
 
@@ -249,17 +269,17 @@ def baris(ctx, teks, lebar):
     return out
 
 
-def judul_adegan(ctx, gaya, teks, warna, y=330, muncul=1.0):
+def judul_adegan(ctx, gaya, teks, warna, y=112 if DATAR else 330, muncul=1.0):
     """Judul di atas. Bentuk kotaknya beda tiap gaya."""
     teks = str(teks or '').strip()
     if not teks:
         return
     if gaya != 'coret':
         teks = teks.upper() if gaya in ('kertas', 'datar') else teks[:1].upper() + teks[1:]
-    uk = {'mini': 84, 'datar': 68, 'kertas': 74, 'coret': 108}[gaya]
+    uk = {'mini': 84, 'datar': 68, 'kertas': 74, 'coret': 108}[gaya]; muat = 1080 if DATAR else 860  # mendatar: kiri atas dipakai nama channel
     while True:
-        huruf(ctx, gaya, uk); b = baris(ctx, teks, 860)
-        if (len(b) <= 2 and max(ctx.text_extents(x)[2] for x in b) <= 880) or uk < 40:
+        huruf(ctx, gaya, uk); b = baris(ctx, teks, muat)
+        if (len(b) <= (1 if DATAR and uk > 56 else 2) and max(ctx.text_extents(x)[2] for x in b) <= muat + 20) or uk < 40:
             break
         uk -= 4
     t = uk * 1.12
@@ -285,7 +305,7 @@ def judul_adegan(ctx, gaya, teks, warna, y=330, muncul=1.0):
     ctx.restore()
 
 
-def subtitel(ctx, gaya, kata, aktif, warna, y=1500):
+def subtitel(ctx, gaya, kata, aktif, warna, y=1000 if DATAR else 1500):
     """Teks ucapan. Kata yang sedang diucapkan diberi warna."""
     if not kata:
         return
@@ -303,8 +323,11 @@ def subtitel(ctx, gaya, kata, aktif, warna, y=1500):
         ctx.set_source_rgb(*((campur(warna, INK, .1) if gaya != 'datar' else (1, .82, .25)) if i == aktif else dasar)); ctx.fill(); x += l + sp
 
 
-def merek(ctx, gaya, nama, y=150, logo=False):
-    """logo: sisakan ruang di kiri untuk logo kecil. Mengembalikan lebar lencananya."""
-    huruf(ctx, gaya, 40 if gaya == 'coret' else 32); e = ctx.text_extents(nama); g = 62 if logo else 0; w = e[2] + 52 + g; t = 76 if logo else 58
-    rrect(ctx, W / 2 - w / 2, y - 3 - t / 2, w, t, t / 2 if gaya in ('mini', 'coret') else 6); ctx.set_source_rgba(*INK, .72); ctx.fill()
-    ctx.move_to(W / 2 - e[2] / 2 - e[0] + g / 2, y + 10); ctx.set_source_rgb(*WHITE); ctx.show_text(nama); return w
+def merek(ctx, gaya, nama, y=62 if DATAR else 150, logo=False):
+    """logo: sisakan ruang di kiri untuk logo kecil. Mengembalikan titik tengah logo itu. Layar mendatar: di pojok kiri atas."""
+    uk = 40 if gaya == 'coret' else 32; huruf(ctx, gaya, uk); e = ctx.text_extents(nama); g = 62 if logo else 0
+    while DATAR and e[2] + 52 + g > 370 and uk > 17:
+        uk -= 1; huruf(ctx, gaya, uk); e = ctx.text_extents(nama)
+    w = e[2] + 52 + g; t = 76 if logo else 58; tx = 36 + w / 2 if DATAR else W / 2
+    rrect(ctx, tx - w / 2, y - 3 - t / 2, w, t, t / 2 if gaya in ('mini', 'coret') else 6); ctx.set_source_rgba(*INK, .72); ctx.fill()
+    ctx.move_to(tx - e[2] / 2 - e[0] + g / 2, y + 10); ctx.set_source_rgb(*WHITE); ctx.show_text(nama); return tx - w / 2 + 38, y - 3
