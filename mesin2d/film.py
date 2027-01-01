@@ -388,13 +388,13 @@ def gambar(ctx, sc, si, t, gt, nama, awal=None):
         a = {'confused': 'shrug', 'angry': 'point', 'happy': 'idle', 'shock': 'idle', 'panic': 'shiver'}.get(ex, 'idle') if sc['other'] != 'cat' else 'idle'
         muncul = pantul((t - .15) / .35) if sc['_baru'] else 1
         if muncul > .02:
-            karakter(ctx, 800 + (1 - min(1, muncul)) * (920 if DATAR else 420), LANTAI, 530 / tinggi_tokoh(T) * kecil, T, ex, 0, gt + 1.3, a, balik=True)
+            karakter(ctx, 800 + (1 - min(1, muncul)) * (920 if DATAR else 420), LANTAI, 530 / tinggi_tokoh(T) * kecil, T, ex, 0, gt + 1.3, 'talk' if sc['_lain'] and a == 'idle' and sc['other'] != 'cat' else a, balik=True, mulut=m if sc['_lain'] else None)
     produk.gambar(ctx, sc, gaya, wr, t)  # di sini supaya ikut gerak kamera dan berada di belakang tangan tokoh
     papan, tidur = sc.get('sign') or '', sc['action'] == 'sleep'; alas = LANTAI - (150 if tidur else 0)
     if tidur:
         p.kotak(110, alas - 270, 60, 400, '#854f0b', 18); p.kotak(165, alas - 118, 270, 130, '#ffffff', 50); p.L.gambar(); masuk = 1; p = Pena(ctx, gaya, sc['_malam'])
     karakter(ctx, x, alas, sc['_sk'] * masuk, C, sc['expression'], 0, t if sc['action'] == 'fall' else gt, 'idle' if papan and aksi not in ('jump', 'shiver') else aksi, balik=arah < 0,
-             bawa=sc['prop'], mulut=None if tidur else m, papan=papan, kasur=False)
+             bawa=sc['prop'], mulut=None if tidur or sc['_lain'] else m, papan=papan, kasur=False)
     p = Pena(ctx, gaya, sc['_malam'])
     if tidur:  # selimut dan sisi kasur di depan tokoh
         k = 6 * math.sin(gt * 2); ki = x - sc['_sk'] * C['tinggi'] * 1.45; tb = sc['_sk'] * C['kepala'] * .95
@@ -453,14 +453,14 @@ def bacakan(scenes, tts, suara, cepat, log=print):
     """Suara semua adegan. Kalau modelnya berganti di tengah (jatah habis), adegan awal dibacakan ulang supaya nadanya sama."""
     versi = getattr(tts, 'versi', lambda: 0); hasil, model = [], []
     for sc in scenes:
-        hasil.append(tts(str(sc['say']).strip(), suara, cepat)); model.append(versi())
+        hasil.append(tts(str(sc['say']).strip(), sc.get('_suara') or suara, cepat)); model.append(versi())
     h, m = list(hasil), list(model)
     while any(x != m[-1] for x in m):
         k = next(k for k, x in enumerate(m) if x != m[-1])
         try:
-            h[k] = tts(str(scenes[k]['say']).strip(), suara, cepat); m[k] = versi()
+            h[k] = tts(str(scenes[k]['say']).strip(), scenes[k].get('_suara') or suara, cepat); m[k] = versi()
             if m[k] != m[-1]:  # berganti lagi: semuanya disamakan dengan model terbaru
-                h[-1] = tts(str(scenes[-1]['say']).strip(), suara, cepat); m[-1] = versi()
+                h[-1] = tts(str(scenes[-1]['say']).strip(), scenes[-1].get('_suara') or suara, cepat); m[-1] = versi()
         except RuntimeError as e:
             log(f'Bacaan ulang gagal, memakai suara yang ada: {str(e)[:60]}'); return hasil
     if m != model:
@@ -482,6 +482,10 @@ def build(cfg, out_dir='out', log=print, tts=None, pelukis=None, suara_klip=None
         tts = lambda x, v, s: np.asarray(k.create(x, voice=v, speed=s, lang='en-gb' if v.startswith('b') else 'en-us')[0], np.float32)
     suara = str(cfg.get('voice') or 'am_puck'); cepat = float(cfg.get('speed') or 1.05)
     log(f'{len(scenes)} adegan, suara {suara}, gaya {C["gaya"]}'); seg, simpan = [], {}
+    for sc in scenes:  # serial: tokoh kedua punya suara dan gerak mulut sendiri
+        sc['_lain'] = bool(cfg.get('voice2')) and sc.get('speaker') == 'other' and sc['other'] not in ('none', 'product')
+        if sc['_lain']:
+            sc['_suara'] = str(cfg['voice2'])
     ucapan = bacakan(scenes, tts, suara, cepat, log)
     for si, sc in enumerate(scenes):
         a = ucapan[si]; i = np.where(np.abs(a) > .01)[0]

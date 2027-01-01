@@ -17,6 +17,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, 'mesin2d'))
 import film  # noqa: E402
 import hasil  # noqa: E402
+import serial  # noqa: E402
 
 engine = film  # pembuat video; daftar ekspresi, benda, dan gerak selalu dari film
 
@@ -27,12 +28,12 @@ except Exception:
 BRAND = (os.environ.get('CHANNEL_NAME') or CH.get('brand') or 'My Channel').strip()
 NICHE = str(CH.get('niche') or 'relatable everyday life').strip()
 CATS = [str(c) for c in (CH.get('categories') or [NICHE])]
-THEMES = ('humor', 'edu', 'belajar', 'ad', 'story')
+THEMES = ('humor', 'edu', 'belajar', 'ad', 'story', 'serial')
 THEME = str(CH.get('theme') or 'humor').lower()
 if THEME not in THEMES:
     THEME = 'humor'
-TINGKAT = CH.get('level') if CH.get('level') in ('anak', 'remaja', 'umum') else 'umum'  # hanya untuk tema belajar
-ANAK = THEME == 'belajar' and TINGKAT == 'anak'
+TINGKAT = CH.get('level') if CH.get('level') in ('anak', 'remaja', 'umum') else 'umum'  # hanya untuk tema belajar dan serial
+ANAK = THEME in ('belajar', 'serial') and TINGKAT == 'anak'
 try:
     DURATION = max(20, min(90, int(CH.get('duration') or 30)))
 except (TypeError, ValueError):
@@ -185,6 +186,15 @@ THEME_PARTS = {
 - Explain every difficult word the first time it is used. No medical, legal or financial advice. Never make fun of the learner.
 - "title": what the learner will be able to do, no clickbait.""",
     },
+    'serial': {
+        'intro': 'You write one ongoing animated adventure series (YouTube Shorts / Instagram Reels) called "{BRAND}". Its world and premise: {NICHE}.\nThe audience: {PENONTON}\n'
+                 'Recurring characters: the host (' + _WHO + ') and the best friend. Never describe how they look. Global English audience.\nThis is fiction told as live dialogue, every episode continues the same story.',
+        'topics': 'Write {N} NEW episode, the next one in the series.{CATS}',
+        'rules': _LEN + """
+- Every scene moves the plot forward with something the viewer can SEE. Use the settings, actions, props and fx to act it out.
+- A real range of emotions, one funny moment, and one clever or kind choice by the characters. Magic and fantasy are welcome when they fit the world.
+- Family-friendly: no violence, weapons, death, romance or cruelty. Danger is exciting but never gruesome. All names and places are original, never from existing films, games or books.""",
+    },
     'ad': {
         'intro': 'You write short product ad videos (YouTube Shorts / Reels / TikTok) for the brand "{BRAND}".\n'
                  'PRODUCT FACTS (use ONLY these facts, never invent any, and write the video in English even if the facts are in another language):\n{PRODUCT}\n' + _HOST +
@@ -210,6 +220,7 @@ THEME_PARTS = {
 }
 
 
+EPISODE = None  # diisi main() untuk tema serial
 PELAJAR = {'anak': 'primary school children, 7 to 12 years old. Very short sentences, familiar words, examples from play, food, family and school.',
            'remaja': 'teenagers in middle or high school, 13 to 18 years old. Clear and quick, examples from school and daily life.',
            'umum': 'adult beginners who are new to the subject. Practical examples from daily life and work.'}
@@ -320,10 +331,13 @@ def build_prompt(n, cats, avoid):
             '\nPRODUCT PHOTO: "other": "product" shows ' + ('the REAL business logo' + (' and real photos of the work' if FOTO else '') if JASA or not FOTO else 'the REAL product photo') + ' standing next to the host. Use it in the reveal scene and in every scene after it, '
             'including the last scene. In those scenes use "prop": "none", "sign": "" and an action such as point, talk, celebrate, dance, jump or shrug. '
             'Never use it before the reveal.')
-    if THEME == 'belajar':
+    if THEME == 'serial':
+        pr = pr.replace('{PENONTON}', PELAJAR[TINGKAT].split('.')[0].replace('adult beginners who are new to the subject', 'teenagers and adults') + '.').replace('{CATS}', '').replace('- "title": under 60 chars, curiosity + relatable.\n', '')
+        pr += serial.perintah(CH, EPISODE or serial.rencana(CH))
+    if THEME in ('belajar', 'serial'):
         pr = pr.replace('{TINGKAT}', PELAJAR[TINGKAT]).replace('"title": under 60 chars, curiosity + relatable.', '"title": under 60 chars.')
         if ANAK:  # video khusus anak di YouTube tidak punya kolom komentar
-            pr = pr.replace('"description": 1-2 sentences + a question for the comments.', '"description": 1-2 sentences about what the child learns. Never ask children to comment, subscribe, follow or buy.')
+            pr = pr.replace('"description": 1-2 sentences + a question for the comments.', '"description": 1-2 sentences about ' + ('this episode' if THEME == 'serial' else 'what the child learns') + '. Never ask children to comment, subscribe, follow or buy.')
     if LANG == 'id':
         pr = (pr.replace('Global English audience.', 'Indonesian audience.')
                 .replace('write the video in English even if the facts are in another language', 'write the video in Indonesian even if the facts are in another language')
@@ -473,7 +487,15 @@ def pick_tts():
     return tts_gemini.make_tts(KEY, str(CH.get('tts_model') or os.environ.get('GEMINI_TTS_MODEL') or ''), log=log)
 
 
+def suara_kedua():
+    """Suara sahabatnya: jelas beda dengan suara tokoh utama."""
+    if LANG == 'id':
+        return 'Puck' if VOICE in ('Kore', 'Zephyr', 'Aoede', 'Sulafat', 'Vindemiatrix') else 'Kore'
+    return 'am_puck' if VOICE[1:2] == 'f' else 'af_bella'
+
+
 def main():
+    global EPISODE
     cid = chat_id()
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(CONF_DIR, exist_ok=True)
@@ -481,12 +503,22 @@ def main():
     if MOCK:
         vids = [json.load(open(os.path.join(ROOT, 'mesin2d', 'contoh.json'), encoding='utf-8'))]
     else:
-        vids = ask_gemini(N, done_titles())
+        if THEME == 'serial':
+            EPISODE = serial.rencana(CH)
+            vids = ask_gemini(1, done_titles()) + [None] * (N - 1)
+        else:
+            vids = ask_gemini(N, done_titles())
     tts_real = None if MOCK else pick_tts()
+    if THEME == 'serial' and MOCK:
+        EPISODE = serial.rencana(CH)
     for i, v in enumerate(vids, 1):
+        if THEME == 'serial':
+            if i > 1:  # tiap episode ditulis sesudah yang sebelumnya selesai, supaya ceritanya nyambung
+                EPISODE = serial.rencana(CH); v = ask_gemini(1, done_titles())[0]
+            v = serial.rapikan(v, EPISODE, LANG); v['voice2'] = suara_kedua()
         if CH.get('layar') == 'horizontal':
             v.update({k: re.sub(r'(?i)\s*#shorts?\b', '', str(v.get(k) or '')).strip() for k in ('title', 'hashtags')})
-        v.update(voice=VOICE, brand=BRAND, character=CHARACTER, mood=MOOD, product=PRODUCT if THEME == 'ad' else None)
+        v.update(voice=VOICE, brand=f'{BRAND}  Eps {EPISODE["no"]}' if THEME == 'serial' else BRAND, character=CHARACTER, mood=MOOD, product=PRODUCT if THEME == 'ad' else None)
         for s in v['scenes']:
             s['huruf_asli'] = THEME == 'belajar'
         log(f'--- Video {i}/{len(vids)}: {v["title"]}')
@@ -495,11 +527,13 @@ def main():
         cap = f"🎬 {BRAND} {i}/{len(vids)}\n" + (yt + "\n" if yt else "") + f"\n{v['title']}\n\n{v.get('description', '')}\n{v.get('hashtags', '')}"
         tg_video(cid, path, cap, v, yt)
         if not MOCK:
-            clean = {k: val for k, val in v.items() if not k.startswith('_') and k not in ('character', 'brand', 'mood', 'product')}
+            clean = {k: val for k, val in v.items() if not k.startswith('_') and k not in ('character', 'brand', 'mood', 'product', 'voice2')}
             clean['scenes'] = [{k: val for k, val in s.items() if not k.startswith('_')} for s in v['scenes']]
             json.dump(clean, open(os.path.join(CONF_DIR, f'{today}_c{i}.json'), 'w'), indent=1, ensure_ascii=False)
             with open(DONE, 'a', encoding='utf-8') as f:
                 f.write(v['title'].strip() + '\n')
+        if THEME == 'serial':
+            serial.catat(v, EPISODE)
 
 
 if __name__ == '__main__':

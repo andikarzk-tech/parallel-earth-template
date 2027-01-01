@@ -99,13 +99,13 @@ def short(path, v, idx, brand, ch, lang, log=print):
         v = dict(v, hashtags=re.sub(r'(?i)#shorts?\b', '', str(v.get('hashtags') or '')).strip()); title = re.sub(r'(?i)\s*#shorts?\b', '', title).strip() or brand
     elif '#shorts' not in title.lower() and len(title) < 90:
         title += ' #shorts'
-    anak = ch.get('theme') == 'belajar' and ch.get('level') == 'anak'  # aturan YouTube: video untuk anak wajib ditandai, dan anak tidak diajak berkomentar
+    anak = ch.get('theme') in ('belajar', 'serial') and ch.get('level') == 'anak'  # aturan YouTube: video untuk anak wajib ditandai, dan anak tidak diajak berkomentar
     parts = [str(v.get('description') or '').strip(), '' if anak else str(ch.get('cta_comment') or '').strip(),
              '' if anak else str(ch.get('subscribe_line') or '').strip(), str(v.get('hashtags') or '').strip()]
     desc = '\n\n'.join(p for p in parts if p)
     sl = slots()
     return upload(path, title, desc, tags_from(v.get('hashtags', ''), brand), sl[(idx - 1) % len(sl)],
-                  lang=lang, category=str(ch.get('youtube_category') or ('27' if ch.get('theme') == 'belajar' else '22')), log=log, anak=anak)
+                  lang=lang, category=str(ch.get('youtube_category') or {'belajar': '27', 'serial': '1'}.get(ch.get('theme'), '22')), log=log, anak=anak)
 
 
 def status_line(path, v, idx, brand, ch, lang, log=print):
