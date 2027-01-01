@@ -339,6 +339,10 @@ def build_prompt(n, cats, avoid):
         pr = pr.replace('office, school, shop, park, street.', 'office, school, shop, park, street, forest, castle, village, beach, cave.')
     if THEME == 'story':
         pr += dongeng.aturan_cerita(ANAK) if dongeng.aktif(CH) else '\n- All characters, names and plots are original, never from existing films, series, games or books.'
+        if ANAK:
+            pr = pr.replace('End with something that makes people comment (a question, a cliffhanger, or a sweet payoff).', 'End with a sweet payoff.')
+        if CH.get('level') in ('anak', 'remaja'):
+            pr += '\nAUDIENCE: ' + PELAJAR[TINGKAT].split('.')[0] + '. Choose words, humour and conflicts that fit them.'
     if ANAK or THEME in ('belajar', 'serial'):
         pr = pr.replace('{TINGKAT}', PELAJAR[TINGKAT]).replace('"title": under 60 chars, curiosity + relatable.', '"title": under 60 chars.')
         if ANAK:  # video khusus anak di YouTube tidak punya kolom komentar
