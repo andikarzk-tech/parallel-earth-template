@@ -50,8 +50,8 @@ def catat(teks):
 def jelas(galat):
     """Kalimat yang dimengerti pembeli dari galat teknis."""
     g = re.sub(r'^\w*(Error|Exception): ', '', str(galat or ''))
-    if re.search(r'429|RESOURCE_EXHAUSTED|quota', g, re.I) and not re.search('youtube', g, re.I):
-        return 'Jatah gratis Gemini-mu hari ini habis. Mesin mencoba lagi di jadwal berikutnya. Jatahnya kembali sekitar jam 14.00 sampai 15.00 WIB.'
+    if re.search(r'429|RESOURCE_EXHAUSTED|quota|jatah harian habis', g, re.I) and not re.search('youtube', g, re.I):
+        return 'Jatah gratis Gemini-mu hari ini habis. Mesin mencoba lagi di jadwal berikutnya. Jatahnya kembali sekitar jam 14.00 sampai 15.00 WIB. Kalau satu kunci dipakai beberapa mesin, jatahnya dibagi, jadi pakai satu kunci untuk satu mesin.'
     if re.search(r'API key|API_KEY_INVALID|PERMISSION_DENIED|\b40[13]\b', g, re.I):
         return 'Kunci Gemini-mu ditolak Google. Buat kunci baru, lalu ganti GEMINI_API_KEY di GitHub: Settings, Secrets and variables, Actions.'
     return g

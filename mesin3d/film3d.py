@@ -79,6 +79,8 @@ def build(cfg, out_dir='out', log=print, tts=None):
     try:
         return film.build(cfg, out_dir, log, suara, pelukis)
     except (RuntimeError, OSError) as e:
+        if type(e).__name__ == 'SuaraGagal':  # bukan salah perender 3D, versi 2D butuh suara yang sama
+            raise
         log('Render 3D gagal (%s). Video ini dibuat versi 2D.' % str(e)[:160])
         return film.build(asli, out_dir, log, suara)
 

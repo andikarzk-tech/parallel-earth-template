@@ -22,6 +22,10 @@ VOICES = ['Kore', 'Puck', 'Zephyr', 'Charon', 'Fenrir', 'Aoede', 'Algieba', 'Sul
 SR = 24000
 
 
+class SuaraGagal(RuntimeError):
+    """Semua model suara sudah dicoba. Membuat ulang videonya dalam versi lain tidak akan menolong."""
+
+
 def pick_models(key, forced='', session=None):
     """Daftar model TTS untuk dicoba, berurutan."""
     s = session or requests
@@ -78,12 +82,12 @@ def make_tts(key, forced_model='', log=print, session=None):
     s = session or requests
     models = pick_models(key, forced_model, s)
     log('Gemini TTS models to try:', models[:3])
-    state = {'i': 0}
+    state = {'i': 0, 'sebab': 'tidak ada model'}
 
     def tts(txt, voice, speed):
         txt = str(txt).strip()
         v = voice if voice in VOICES else 'Kore'
-        last = 'tidak ada model'
+        last = state['sebab']  # panggilan sesudah semua model gagal tetap menyebut penyebab aslinya
         while state['i'] < len(models):
             model = models[state['i']]
             for attempt in range(5):
@@ -113,8 +117,8 @@ def make_tts(key, forced_model='', log=print, session=None):
                     time.sleep(_retry_delay(r, attempt))
                     continue
                 break  # 400/403/404: model ini tidak bisa dipakai, coba model berikutnya
-            state['i'] += 1
+            state['i'] += 1; state['sebab'] = last
             log(f'Gemini TTS: model {model} gagal ({last}), mencoba model berikutnya')
-        raise RuntimeError(f'Suara Gemini gagal ({last}). Kuota TTS gratis mungkin habis atau modelnya berubah.')
+        raise SuaraGagal(f'Suara Gemini gagal ({last}). Kuota TTS gratis mungkin habis atau modelnya berubah.')
     tts.versi = lambda: state['i']  # berubah kalau modelnya berganti
     return tts

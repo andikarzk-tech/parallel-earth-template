@@ -568,5 +568,5 @@ if __name__ == '__main__':
         main()
     except Exception as e:
         log('FAILED:', err(e))
-        tg_text(chat_id(), f'❌ {BRAND} gagal: {err(e)}' if not hasil.aktif(CH) else hasil.jelas(err(e)))
+        tg_text(chat_id(), hasil.jelas(err(e)) if hasil.aktif(CH) else f'❌ {BRAND} gagal: {hasil.jelas(err(e))}')
         raise
